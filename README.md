@@ -32,7 +32,7 @@ flowchart LR
 
 Fra `tbd.vedtak` lagrer Spøkelse skjæringstidspunktet for hvert vedtak, slik at v2 for Personoversikt kan gruppere utbetalingene per sykefraværstilfelle.
 
-Spøkelse lytter også på `tbd.rapid.v1`, blant annet etter varsler om nye opplysninger i Infotrygd.
+Spøkelse lytter også på rapiden, blant annet etter varsler om nye opplysninger i Infotrygd.
 Den publiserer endringsvarsler på `tbd.boo` ved utbetalinger, annulleringer og nye Infotrygd-opplysninger.
 
 Eldre Spleis-utbetalinger kommer fra tiden før overgangen til `tbd.utbetaling` i oktober 2022. Før det leste
@@ -47,7 +47,7 @@ Spørsmål knyttet til koden eller prosjektet kan stilles som issues her på Git
 ### For NAV-ansatte
 
 Interne henvendelser kan sendes via Slack i
-kanalen [#team-sas-værsågod](https://nav-it.slack.com/archives/C019637N90X).
+kanalen [#sykepenger-værsågod](https://nav-it.slack.com/archives/C019637N90X).
 
 ## Kode generert av GitHub Copilot
 
