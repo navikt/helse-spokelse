@@ -79,7 +79,7 @@ internal class GjenståendeSykedager(
         if (sisteUtbetaling == null || sisteUtbetaling.tom <= sisteVedtak.vurdertTilOgMed) {
             return Resultat.vedtakINyLøsning(sisteVedtak.gjenståendeDager, sisteVedtak.vurdertTilOgMed)
         }
-        val beregning = maksdatoberegning.beregnGjenståendeSykedager(personidentifikator, perioderIInfotrygd)
+        val beregning = maksdatoberegning.beregnGjenståendeSykedager(personidentifikator, perioderIInfotrygd, sisteUtbetaling.maksSykepengedagerTilSpleis())
         rapporterSammenligningMedInfotrygd(personidentifikator, sammenlign(beregning.maksdato, sisteUtbetaling.maksdato))
         return Resultat.sisteUtbetalingIInfotrygd(beregning.gjenståendeDager, beregning.vurdertTilOgMed)
     }
@@ -121,6 +121,17 @@ internal class GjenståendeSykedager(
     }
 
     private companion object {
+        // Infotrygd setter 60 (fylt 67 år) eller 0 (fylt 70 år) i stedet for antallet etter § 8-12 når personen har fylt
+        // alderen ved starten av sykmeldingsperioden (§ 8-51). Spleis regner ut aldersgrensene selv fra fødselsdatoen,
+        // så da bruker vi 248.
+        private val ALDERSGRENSER_I_INFOTRYGD = setOf(0, 60)
+        private const val MAKS_SYKEPENGEDAGER_FOR_ARBEIDSTAKERE = 248
+
+        private fun Infotrygdperiode.maksSykepengedagerTilSpleis(): Int {
+            val maksSykepengedager = checkNotNull(maksSykepengedager) { "Siste utbetaling i Infotrygd mangler maksSykepengedager" }
+            return if (maksSykepengedager in ALDERSGRENSER_I_INFOTRYGD) MAKS_SYKEPENGEDAGER_FOR_ARBEIDSTAKERE else maksSykepengedager
+        }
+
         private val INFOTRYGD_FOM = LocalDate.of(2000, 1, 1)
 
         // 26 uker, som TILSTREKKELIG_OPPHOLD_I_SYKEDAGER i maksdatoberegningen i spleis.

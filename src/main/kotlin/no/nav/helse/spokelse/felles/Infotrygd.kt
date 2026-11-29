@@ -96,6 +96,7 @@ internal class Infotrygd(
             tom = LocalDate.parse(path("tom").asString()),
             type = path("type").asString(),
             maksdato = datoEllerNull("maksdato"),
+            maksSykepengedager = path("maksSykepengedager").takeUnless { it.isMissingOrNull() }?.asInt(),
             organisasjonsnummer = path("organisasjonsnummer").takeUnless { it.isMissingOrNull() }?.asString(),
         )
 

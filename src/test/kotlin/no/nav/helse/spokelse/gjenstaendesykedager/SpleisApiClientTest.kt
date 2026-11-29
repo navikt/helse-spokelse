@@ -24,15 +24,15 @@ internal class SpleisApiClientTest {
     private val requests = mutableListOf<HttpRequestData>()
 
     @Test
-    fun `sender fødselsnummeret og periodene i Infotrygd til spleis-api og leser beregningen`() {
+    fun `sender fødselsnummeret, periodene i Infotrygd og maksSykepengedager til spleis-api og leser beregningen`() {
         val client = spleisApiClient(HttpStatusCode.OK, """{"gjenståendeDager": 120, "vurdertTilOgMed": "2023-02-28", "maksdato": "2023-08-15"}""")
         val perioder =
             listOf(
-                Infotrygdperiode(LocalDate.parse("2022-06-01"), LocalDate.parse("2022-06-30"), "FERIE", null, null),
-                Infotrygdperiode(LocalDate.parse("2023-02-01"), LocalDate.parse("2023-02-28"), "ARB_REF", LocalDate.parse("2023-12-01"), "999263550"),
+                Infotrygdperiode(LocalDate.parse("2022-06-01"), LocalDate.parse("2022-06-30"), "FERIE", null, null, null),
+                Infotrygdperiode(LocalDate.parse("2023-02-01"), LocalDate.parse("2023-02-28"), "ARB_REF", LocalDate.parse("2023-12-01"), 260, "999263550"),
             )
 
-        val beregning = runBlocking { client.beregnGjenståendeSykedager(Personidentifikator(FØDSELSNUMMER), perioder) }
+        val beregning = runBlocking { client.beregnGjenståendeSykedager(Personidentifikator(FØDSELSNUMMER), perioder, 260) }
 
         assertEquals(Maksdatoberegning.Beregning(120, LocalDate.parse("2023-02-28"), LocalDate.parse("2023-08-15")), beregning)
         assertEquals("http://spleis-api/api/maksdato", requests.single().url.toString())
@@ -45,7 +45,8 @@ internal class SpleisApiClientTest {
               "infotrygdperioder": [
                 { "fom": "2022-06-01", "tom": "2022-06-30", "type": "FERIE", "organisasjonsnummer": null },
                 { "fom": "2023-02-01", "tom": "2023-02-28", "type": "ARB_REF", "organisasjonsnummer": "999263550" }
-              ]
+              ],
+              "maksSykepengedager": 260
             }
             """
         JSONAssert.assertEquals(forventetRequest, (requests.single().body as TextContent).text, JSONCompareMode.NON_EXTENSIBLE)
@@ -56,7 +57,7 @@ internal class SpleisApiClientTest {
         listOf(HttpStatusCode.InternalServerError, HttpStatusCode.NotFound).forEach { status ->
             val client = spleisApiClient(status, "")
             assertThrows<IllegalStateException> {
-                runBlocking { client.beregnGjenståendeSykedager(Personidentifikator(FØDSELSNUMMER), emptyList()) }
+                runBlocking { client.beregnGjenståendeSykedager(Personidentifikator(FØDSELSNUMMER), emptyList(), 248) }
             }
         }
     }

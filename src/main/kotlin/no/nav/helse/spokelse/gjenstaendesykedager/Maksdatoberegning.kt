@@ -8,6 +8,7 @@ internal interface Maksdatoberegning {
     suspend fun beregnGjenståendeSykedager(
         personidentifikator: Personidentifikator,
         infotrygdperioder: List<Infotrygdperiode>,
+        maksSykepengedager: Int,
     ): Beregning
 
     data class Beregning(

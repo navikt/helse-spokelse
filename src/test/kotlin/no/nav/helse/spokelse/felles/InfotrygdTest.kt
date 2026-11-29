@@ -21,14 +21,14 @@ internal class InfotrygdTest {
     private val requests = mutableListOf<HttpRequestData>()
 
     @Test
-    fun `henter alle periodetypene for personen og leser maksdato og organisasjonsnummer`() {
+    fun `henter alle periodetypene for personen og leser maksdato, maksSykepengedager og organisasjonsnummer`() {
         @Language("JSON")
         val svar =
             """
             {
               "utbetaltePerioder": [
-                { "personidentifikator": "$FØDSELSNUMMER", "organisasjonsnummer": "999263550", "fom": "2023-02-01", "tom": "2023-02-28", "grad": 100, "type": "ARB_REF", "maksdato": "2023-12-01" },
-                { "personidentifikator": "$FØDSELSNUMMER", "organisasjonsnummer": null, "fom": "2022-06-01", "tom": "2022-06-30", "grad": 0, "type": "FERIE", "maksdato": null }
+                { "personidentifikator": "$FØDSELSNUMMER", "organisasjonsnummer": "999263550", "fom": "2023-02-01", "tom": "2023-02-28", "grad": 100, "type": "ARB_REF", "maksdato": "2023-12-01", "maksSykepengedager": 260 },
+                { "personidentifikator": "$FØDSELSNUMMER", "organisasjonsnummer": null, "fom": "2022-06-01", "tom": "2022-06-30", "grad": 0, "type": "FERIE", "maksdato": null, "maksSykepengedager": null }
               ]
             }
             """
@@ -38,8 +38,8 @@ internal class InfotrygdTest {
 
         assertEquals(
             listOf(
-                Infotrygdperiode(LocalDate.parse("2023-02-01"), LocalDate.parse("2023-02-28"), "ARB_REF", LocalDate.parse("2023-12-01"), "999263550"),
-                Infotrygdperiode(LocalDate.parse("2022-06-01"), LocalDate.parse("2022-06-30"), "FERIE", null, null),
+                Infotrygdperiode(LocalDate.parse("2023-02-01"), LocalDate.parse("2023-02-28"), "ARB_REF", LocalDate.parse("2023-12-01"), 260, "999263550"),
+                Infotrygdperiode(LocalDate.parse("2022-06-01"), LocalDate.parse("2022-06-30"), "FERIE", null, null, null),
             ),
             perioder,
         )

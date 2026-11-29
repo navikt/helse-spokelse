@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 
 internal class GjenståendeSykedagerTest {
@@ -197,6 +198,35 @@ internal class GjenståendeSykedagerTest {
     }
 
     @Test
+    fun `sender maksSykepengedager fra siste utbetaling i Infotrygd til spleis-api`() {
+        lagreVedtak(tom = LocalDate.parse("2023-01-31"))
+        infotrygd.perioder =
+            listOf(
+                utbetaling("2023-02-01", "2023-02-28", maksSykepengedager = 260),
+                utbetaling("2022-06-01", "2022-06-30", maksSykepengedager = 248),
+            )
+        assertResultat(sisteUtbetalingIInfotrygd)
+        assertEquals(listOf(260), spleisApi.mottatteMaksSykepengedager)
+    }
+
+    @Test
+    fun `60 og 0 i Infotrygd sendes som 248, fordi spleis regner ut aldersgrensene selv`() {
+        lagreVedtak(tom = LocalDate.parse("2023-01-31"))
+        listOf(60, 0).forEach { maksSykepengedager ->
+            infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksSykepengedager = maksSykepengedager))
+            assertResultat(sisteUtbetalingIInfotrygd)
+        }
+        assertEquals(listOf(248, 248), spleisApi.mottatteMaksSykepengedager)
+    }
+
+    @Test
+    fun `siste utbetaling i Infotrygd uten maksSykepengedager gir feil`() {
+        lagreVedtak(tom = LocalDate.parse("2023-01-31"))
+        infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksSykepengedager = null))
+        assertThrows<IllegalStateException> { runBlocking { gjenståendeSykedager.hent(Personidentifikator(FØDSELSNUMMER)) } }
+    }
+
+    @Test
     fun `sammenligner tallet fra spleis-api med Infotrygds maksdato uten å endre resultatet`() {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
         infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-06-29"))
@@ -253,7 +283,8 @@ internal class GjenståendeSykedagerTest {
         maksdato: String? = null,
         type: String = "UTBETALING",
         organisasjonsnummer: String? = null,
-    ) = Infotrygdperiode(LocalDate.parse(fom), LocalDate.parse(tom), type, maksdato?.let(LocalDate::parse), organisasjonsnummer)
+        maksSykepengedager: Int? = 248,
+    ) = Infotrygdperiode(LocalDate.parse(fom), LocalDate.parse(tom), type, maksdato?.let(LocalDate::parse), maksSykepengedager, organisasjonsnummer)
 
     private class FalskInfotrygd : Infotrygdperioder {
         var perioder: List<Infotrygdperiode> = emptyList()
@@ -272,12 +303,15 @@ internal class GjenståendeSykedagerTest {
     private class FalskSpleisApi : Maksdatoberegning {
         var beregning = Maksdatoberegning.Beregning(87, LocalDate.parse("2023-02-28"), LocalDate.parse("2023-06-29"))
         val mottattePerioder = mutableListOf<List<Infotrygdperiode>>()
+        val mottatteMaksSykepengedager = mutableListOf<Int>()
 
         override suspend fun beregnGjenståendeSykedager(
             personidentifikator: Personidentifikator,
             infotrygdperioder: List<Infotrygdperiode>,
+            maksSykepengedager: Int,
         ): Maksdatoberegning.Beregning {
             mottattePerioder.add(infotrygdperioder)
+            mottatteMaksSykepengedager.add(maksSykepengedager)
             return beregning
         }
     }

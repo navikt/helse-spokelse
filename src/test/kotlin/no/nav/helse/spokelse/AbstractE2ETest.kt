@@ -62,6 +62,7 @@ internal abstract class AbstractE2ETest {
         val skjæringstidspunkt: LocalDate? = fom,
         val dagsats: Int = 1000,
         val grad: Int = 100,
+        val maksSykepengedager: Int? = 248,
     )
 
     protected data class SpleisApiSvar(
@@ -106,7 +107,7 @@ internal abstract class AbstractE2ETest {
                                     val maksdato = it.maksdato?.let { dato -> "\"$dato\"" } ?: "null"
                                     val organisasjonsnummer = it.organisasjonsnummer?.let { orgnr -> "\"$orgnr\"" } ?: "null"
                                     val skjæringstidspunkt = it.skjæringstidspunkt?.let { dato -> "\"$dato\"" } ?: "null"
-                                    """{"personidentifikator": "$personidentifikator", "organisasjonsnummer": $organisasjonsnummer, "fom": "${it.fom}", "tom": "${it.tom}", "grad": ${it.grad}, "dagsats": ${it.dagsats}, "type": "${it.type}", "maksdato": $maksdato, "tags": ${it.tags.map { tag -> "\"$tag\"" }}, "skjæringstidspunkt": $skjæringstidspunkt}"""
+                                    """{"personidentifikator": "$personidentifikator", "organisasjonsnummer": $organisasjonsnummer, "fom": "${it.fom}", "tom": "${it.tom}", "grad": ${it.grad}, "dagsats": ${it.dagsats}, "type": "${it.type}", "maksdato": $maksdato, "maksSykepengedager": ${it.maksSykepengedager}, "tags": ${it.tags.map { tag -> "\"$tag\"" }}, "skjæringstidspunkt": $skjæringstidspunkt}"""
                                 }
                         respond("""{"utbetaltePerioder": [$utbetaltePerioder]}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
                     },

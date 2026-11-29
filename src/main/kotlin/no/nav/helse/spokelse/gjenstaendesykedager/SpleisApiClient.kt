@@ -28,6 +28,7 @@ internal class SpleisApiClient(
     private data class Request(
         val fødselsnummer: String,
         val infotrygdperioder: List<Periode>,
+        val maksSykepengedager: Int,
     ) {
         data class Periode(
             val fom: LocalDate,
@@ -40,11 +41,13 @@ internal class SpleisApiClient(
     override suspend fun beregnGjenståendeSykedager(
         personidentifikator: Personidentifikator,
         infotrygdperioder: List<Infotrygdperiode>,
+        maksSykepengedager: Int,
     ): Maksdatoberegning.Beregning {
         val request =
             Request(
                 fødselsnummer = personidentifikator.toString(),
                 infotrygdperioder = infotrygdperioder.map { Request.Periode(it.fom, it.tom, it.type, it.organisasjonsnummer) },
+                maksSykepengedager = maksSykepengedager,
             )
         val token = withContext(Dispatchers.IO) { accessTokenProvider.machineToken(scope) }
         val response =
