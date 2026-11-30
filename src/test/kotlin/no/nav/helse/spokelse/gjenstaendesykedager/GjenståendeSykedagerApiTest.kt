@@ -22,6 +22,26 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
     }
 
     @Test
+    fun `svarer med maksdato fra siste vedtak`() {
+        lagreVedtak(tom = LocalDate.parse("2023-01-31"), gjenståendeSykedager = 221, maksdato = LocalDate.parse("2023-12-15"))
+        assertGjenståendeSykedager(forventetResponseBody = vedtakINyLøsning(gjenståendeDager = 221, vurdertTilOgMed = "2023-01-31", maksdato = "2023-12-15"))
+    }
+
+    @Test
+    fun `utbetaling i Infotrygd etter vedtak i ny løsning gir maksdatoen i Infotrygd`() {
+        lagreVedtak(tom = LocalDate.parse("2023-01-31"))
+        infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-03-03"))
+        assertGjenståendeSykedager(forventetResponseBody = maksdatoIInfotrygd(gjenståendeDager = 3, vurdertTilOgMed = "2023-02-28", maksdato = "2023-03-03"))
+    }
+
+    @Test
+    fun `utbetaling i Infotrygd uten maksdato etter vedtak i ny løsning gir MANGLER_MAKSDATO_I_INFOTRYGD`() {
+        lagreVedtak(tom = LocalDate.parse("2023-01-31"))
+        infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28"))
+        assertGjenståendeSykedager(forventetResponseBody = manglerMaksdatoIInfotrygd)
+    }
+
+    @Test
     fun `ingen vedtak og ingen utbetalinger gir INGEN_SYKEPENGER_SISTE_26_UKER`() {
         assertGjenståendeSykedager(forventetResponseBody = ingenSykepenger)
     }
@@ -100,11 +120,11 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
     }
 
     @Test
-    fun `feil fra spleis-api gir 500`() {
+    fun `feil fra spleis-api gir likevel svar fra Infotrygd`() {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
-        infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28"))
+        infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-03-03"))
         spleisApiSvar = SpleisApiSvar(HttpStatusCode.InternalServerError)
-        assertGjenståendeSykedager(forventetHttpStatus = 500)
+        assertGjenståendeSykedager(forventetResponseBody = maksdatoIInfotrygd(gjenståendeDager = 3, vurdertTilOgMed = "2023-02-28", maksdato = "2023-03-03"))
     }
 
     @Test
@@ -122,24 +142,21 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
         infotrygdperioder = emptyList()
         lagreVedtak()
         assertGjenståendeSykedager(forventetResponseBody = vedtakINyLøsning(gjenståendeDager = 221, vurdertTilOgMed = "2023-01-31"))
-        infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28"))
-        assertGjenståendeSykedager(forventetResponseBody = sisteUtbetalingIInfotrygd)
-        val personUtenVedtak = """{"fødselsnummer": "11987654321"}"""
         infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-03-03"))
-        assertGjenståendeSykedager(requestBody = personUtenVedtak, forventetResponseBody = maksdatoIInfotrygd(gjenståendeDager = 3, vurdertTilOgMed = "2023-02-28"))
+        assertGjenståendeSykedager(forventetResponseBody = maksdatoIInfotrygd(gjenståendeDager = 3, vurdertTilOgMed = "2023-02-28", maksdato = "2023-03-03"))
         infotrygdperioder = listOf(utbetaling("2023-02-01", "2023-02-28"))
-        assertGjenståendeSykedager(requestBody = personUtenVedtak, forventetResponseBody = manglerMaksdatoIInfotrygd)
+        assertGjenståendeSykedager(forventetResponseBody = manglerMaksdatoIInfotrygd)
 
         listOf(
             "INGEN_SYKEPENGER_SISTE_26_UKER",
             "FEIL",
             "VEDTAK_I_NY_LØSNING",
-            "SISTE_UTBETALING_I_INFOTRYGD",
             "MAKSDATO_I_INFOTRYGD",
             "MANGLER_MAKSDATO_I_INFOTRYGD",
         ).forEach { utfall ->
             assertEquals(1.0, meterRegistry.find("gjenstaende_sykedager_oppslag").tag("utfall", utfall).counter()?.count(), "utfall=$utfall")
         }
+        assertEquals(null, meterRegistry.find("gjenstaende_sykedager_oppslag").tag("utfall", "SISTE_UTBETALING_I_INFOTRYGD").counter())
     }
 
     @Test
@@ -179,9 +196,10 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
         fødselsnummer: String = FØDSELSNUMMER,
         tom: LocalDate = LocalDate.parse("2023-01-31"),
         gjenståendeSykedager: Int = 221,
+        maksdato: LocalDate = LocalDate.parse(MAKSDATO),
         sendt: LocalDateTime = LocalDateTime.parse("2023-02-01T12:00:00"),
         type: String = "utbetaling_utbetalt",
-    ) = tbdUtbetalingHåndterer.lagreVedtak(korrelasjonsId, fødselsnummer, tom, gjenståendeSykedager, sendt = sendt, type = type)
+    ) = tbdUtbetalingHåndterer.lagreVedtak(korrelasjonsId, fødselsnummer, tom, gjenståendeSykedager, maksdato, sendt, type)
 
     private fun annuller(
         korrelasjonsId: UUID,
@@ -206,12 +224,14 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
     private fun vedtakINyLøsning(
         gjenståendeDager: Int,
         vurdertTilOgMed: String,
-    ) = """{"grunnlag": "VEDTAK_I_NY_LØSNING", "gjenståendeDager": $gjenståendeDager, "vurdertTilOgMed": "$vurdertTilOgMed"}"""
+        maksdato: String = MAKSDATO,
+    ) = """{"grunnlag": "VEDTAK_I_NY_LØSNING", "gjenståendeDager": $gjenståendeDager, "vurdertTilOgMed": "$vurdertTilOgMed", "maksdato": "$maksdato"}"""
 
     private fun maksdatoIInfotrygd(
         gjenståendeDager: Int,
         vurdertTilOgMed: String,
-    ) = """{"grunnlag": "MAKSDATO_I_INFOTRYGD", "gjenståendeDager": $gjenståendeDager, "vurdertTilOgMed": "$vurdertTilOgMed"}"""
+        maksdato: String,
+    ) = """{"grunnlag": "MAKSDATO_I_INFOTRYGD", "gjenståendeDager": $gjenståendeDager, "vurdertTilOgMed": "$vurdertTilOgMed", "maksdato": "$maksdato"}"""
 
     private fun utbetaling(
         fom: String,
@@ -222,9 +242,9 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
     ) = Infotrygdperiode(LocalDate.parse(fom), LocalDate.parse(tom), type, maksdato?.let(LocalDate::parse), organisasjonsnummer)
 
     private companion object {
+        private const val MAKSDATO = "2023-12-29"
         private val ingenSykepenger = """{"grunnlag": "INGEN_SYKEPENGER_SISTE_26_UKER"}"""
         private val manglerMaksdatoIInfotrygd = """{"grunnlag": "MANGLER_MAKSDATO_I_INFOTRYGD"}"""
-        private val sisteUtbetalingIInfotrygd = """{"grunnlag": "SISTE_UTBETALING_I_INFOTRYGD", "gjenståendeDager": 87, "vurdertTilOgMed": "2023-02-28"}"""
         private val ugyldigForespørsel = """{"feilkode": "UGYLDIG_FORESPØRSEL", "melding": "Forventer en body med fødselsnummer på 11 siffer"}"""
     }
 }

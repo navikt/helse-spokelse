@@ -78,8 +78,8 @@ internal data class Utbetaling(
         fun Oppdrag?.linjer(mottaker: Mottaker) =
             this?.utbetalingslinjer.orEmpty().map {
                 when (val skjæringstidspunkt = vedtak.skjæringstidspunkt(organisasjonsnummer, it.fom)) {
-                    null -> SpeilV4Linje(personidentifikator, organisasjonsnummer, mottaker, it.fom, it.tom, it.grad.toInt(), it.dagsats, it.totalbeløp, gjenståendeSykedager, utbetaltTidspunkt)
-                    else -> SpeilV5Linje(personidentifikator, organisasjonsnummer, mottaker, it.fom, it.tom, it.grad.toInt(), it.dagsats, it.totalbeløp, gjenståendeSykedager, utbetaltTidspunkt, skjæringstidspunkt)
+                    null -> SpeilV4Linje(personidentifikator, organisasjonsnummer, mottaker, it.fom, it.tom, it.grad.toInt(), it.dagsats, it.totalbeløp, gjenståendeSykedager, maksdato, utbetaltTidspunkt)
+                    else -> SpeilV5Linje(personidentifikator, organisasjonsnummer, mottaker, it.fom, it.tom, it.grad.toInt(), it.dagsats, it.totalbeløp, gjenståendeSykedager, maksdato, utbetaltTidspunkt, skjæringstidspunkt)
                 }
             }
         return arbeidsgiverOppdrag.linjer(Mottaker.ARBEIDSGIVER) + personOppdrag.linjer(Mottaker.PERSON)

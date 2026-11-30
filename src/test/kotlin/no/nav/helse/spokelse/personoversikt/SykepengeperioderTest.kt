@@ -13,8 +13,8 @@ import no.nav.helse.spokelse.personoversikt.Versjon.SPEIL_V5
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import java.time.LocalDate
 import java.time.Instant
+import java.time.LocalDate
 
 internal class SykepengeperioderTest {
     @Test
@@ -27,6 +27,7 @@ internal class SykepengeperioderTest {
                     fom = 1.januar,
                     tom = 31.januar,
                     gjenståendeSykedager = GJENSTÅENDE_SYKEDAGER,
+                    maksdato = MAKSDATO,
                     yrkesaktiviteter =
                         listOf(
                             Yrkesaktivitet(ORGNR_A, listOf(Mottakerutbetalinger(ARBEIDSGIVER, listOf(UtbetalingsperiodeMedBeløp(1.januar, 31.januar, 100, 1000, 1000))))),
@@ -69,6 +70,7 @@ internal class SykepengeperioderTest {
                     fom = 1.januar,
                     tom = 31.januar,
                     gjenståendeSykedager = GJENSTÅENDE_SYKEDAGER,
+                    maksdato = MAKSDATO,
                     yrkesaktiviteter =
                         listOf(
                             Yrkesaktivitet(
@@ -114,6 +116,7 @@ internal class SykepengeperioderTest {
                     fom = 1.januar,
                     tom = 31.januar,
                     gjenståendeSykedager = GJENSTÅENDE_SYKEDAGER,
+                    maksdato = MAKSDATO,
                     yrkesaktiviteter =
                         listOf(
                             Yrkesaktivitet(ORGNR_A, listOf(Mottakerutbetalinger(ARBEIDSGIVER, listOf(UtbetalingsperiodeMedBeløp(1.januar, 10.januar, 100, 1000, 1000))))),
@@ -291,13 +294,44 @@ internal class SykepengeperioderTest {
         assertEquals(null, gjenståendeSykedager(Triple(1.januar, 15.januar, 100), Triple(16.januar, 31.januar, null)))
     }
 
+    @Test
+    fun `maksdato kommer fra samme linje som gjenstående sykedager`() {
+        listOf(SPEIL_V4, SPEIL_V5).forEach { versjon ->
+            val perioder =
+                listOf(
+                    lagLinje(1.januar, 31.januar, versjon = versjon, organisasjonsnummer = ORGNR_A, maksdato = 1.januar.plusYears(1), utbetaltTidspunkt = UTBETALT),
+                    lagLinje(1.januar, 31.januar, versjon = versjon, organisasjonsnummer = ORGNR_B, maksdato = 3.januar.plusYears(1), utbetaltTidspunkt = UTBETALT.plusSeconds(1)),
+                    lagLinje(1.januar, 15.januar, versjon = versjon, organisasjonsnummer = ORGNR_A, maksdato = 2.januar.plusYears(1), utbetaltTidspunkt = UTBETALT.plusSeconds(2)),
+                ).somSykepengeperioder()
+
+            assertEquals(listOf(3.januar.plusYears(1)), perioder.map { it.maksdato }, "$versjon")
+        }
+        assertEquals(
+            listOf(1.januar.plusYears(1)),
+            listOf(
+                lagLinje(16.januar, 31.januar, versjon = INFOTRYGD_V1, maksdato = 1.januar.plusYears(1)),
+                lagLinje(1.januar, 15.januar, versjon = INFOTRYGD_V1, maksdato = 2.januar.plusYears(1)),
+            ).somSykepengeperioder().map { it.maksdato },
+        )
+    }
+
     private companion object {
         private val PERSONIDENTIFIKATOR = Personidentifikator(lagIdentitetsnummer())
         private const val ORGNR_A = "111111111"
         private const val ORGNR_B = "222222222"
         private const val GJENSTÅENDE_SYKEDAGER = 100
+        private val MAKSDATO = LocalDate.parse("2018-12-28")
         private val SKJÆRINGSTIDSPUNKT = 1.januar
         private val UTBETALT = Instant.parse("2018-02-01T11:00:00Z")
+
+        private val Sykepengeperiode.maksdato: LocalDate?
+            get() =
+                when (this) {
+                    is SpeilV4Periode -> maksdato
+                    is SpeilV5Periode -> maksdato
+                    is InfotrygdV1Periode -> maksdato
+                    else -> error("$versjon har ikke maksdato")
+                }
 
         private val Sykepengeperiode.gjenståendeSykedager: Int?
             get() =
@@ -322,16 +356,19 @@ internal class SykepengeperioderTest {
             dagsats: Int = 1000,
             beløp: Int = 1000,
             gjenståendeSykedager: Int? = GJENSTÅENDE_SYKEDAGER,
+            maksdato: LocalDate? = MAKSDATO,
             utbetaltTidspunkt: Instant = UTBETALT,
         ): UtbetaltLinje {
             fun gjenstående() = requireNotNull(gjenståendeSykedager) { "$versjon har alltid gjenstående sykedager" }
+
+            fun maksdato() = requireNotNull(maksdato) { "$versjon har alltid maksdato" }
             return when (versjon) {
                 SPEIL_V1 -> SpeilV1Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, gjenstående(), utbetaltTidspunkt)
                 SPEIL_V2 -> SpeilV2Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, fom, tom, grad, dagsats, beløp)
                 SPEIL_V3 -> SpeilV3Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, gjenstående(), utbetaltTidspunkt)
-                SPEIL_V4 -> SpeilV4Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, gjenstående(), utbetaltTidspunkt)
-                SPEIL_V5 -> SpeilV5Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, gjenstående(), utbetaltTidspunkt, skjæringstidspunkt)
-                INFOTRYGD_V1 -> InfotrygdV1Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, usikkerGrad, skjæringstidspunkt, gjenståendeSykedager)
+                SPEIL_V4 -> SpeilV4Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, gjenstående(), maksdato(), utbetaltTidspunkt)
+                SPEIL_V5 -> SpeilV5Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, gjenstående(), maksdato(), utbetaltTidspunkt, skjæringstidspunkt)
+                INFOTRYGD_V1 -> InfotrygdV1Linje(PERSONIDENTIFIKATOR, organisasjonsnummer, mottaker, fom, tom, grad, dagsats, beløp, usikkerGrad, skjæringstidspunkt, gjenståendeSykedager, maksdato)
             }
         }
     }

@@ -2,10 +2,12 @@
 
 package no.nav.helse.spokelse.personoversikt
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.github.navikt.tbd_libs.populasjonstilgang.api.PopulasjonstilgangskontrollProvider
 import io.github.smiley4.ktoropenapi.config.RouteConfig
 import io.github.smiley4.schemakenerator.core.annotations.Description
 import io.github.smiley4.schemakenerator.core.annotations.Example
+import io.github.smiley4.schemakenerator.core.annotations.Optional
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.request.receiveText
@@ -129,6 +131,7 @@ private fun Sykepengeperiode.tilApi(): ApiPeriode =
                 fom = fom,
                 tom = tom,
                 gjenståendeSykedager = gjenståendeSykedager,
+                maksdato = maksdato,
                 yrkesaktiviteter =
                     yrkesaktiviteter.map { yrkesaktivitet ->
                         ApiSpeilV4Yrkesaktivitet(
@@ -145,6 +148,7 @@ private fun Sykepengeperiode.tilApi(): ApiPeriode =
                 fom = fom,
                 tom = tom,
                 gjenståendeSykedager = gjenståendeSykedager,
+                maksdato = maksdato,
                 yrkesaktiviteter =
                     yrkesaktiviteter.map { yrkesaktivitet ->
                         ApiSpeilV5Yrkesaktivitet(
@@ -161,6 +165,7 @@ private fun Sykepengeperiode.tilApi(): ApiPeriode =
                 fom = fom,
                 tom = tom,
                 gjenståendeSykedager = gjenståendeSykedager,
+                maksdato = maksdato,
                 yrkesaktiviteter =
                     yrkesaktiviteter.map { yrkesaktivitet ->
                         ApiInfotrygdV1Yrkesaktivitet(
@@ -241,6 +246,8 @@ private const val KILDE = "Hvor perioden kommer fra."
 private const val SKJÆRINGSTIDSPUNKT = "Skjæringstidspunktet for sykefraværstilfellet. Alle utbetalingsperiodene i perioden hører til dette tilfellet."
 private const val GJENSTÅENDE_SYKEDAGER = "Antall sykedager som var igjen av sykepengeretten etter den siste utbetalte dagen i perioden."
 private const val GJENSTÅENDE_SYKEDAGER_INFOTRYGD = "$GJENSTÅENDE_SYKEDAGER `null` når Infotrygd ikke har maksdato."
+private const val MAKSDATO_SPEIL = "Maksdatoen fra den samme utbetalingen som `gjenståendeSykedager`."
+private const val MAKSDATO_INFOTRYGD = "Maksdatoen i Infotrygd for den samme utbetalingsperioden som `gjenståendeSykedager`. Mangler når Infotrygd ikke har maksdato."
 private const val VERSJON = "Hvilke felter som er garantert. Skiller skjemaene for periodene fra hverandre."
 
 @Serializable
@@ -363,6 +370,7 @@ internal data class ApiSpeilV4Periode(
     @Description(PERIODE_FOM) val fom: LocalDate,
     @Description(PERIODE_TOM) val tom: LocalDate,
     @Description(GJENSTÅENDE_SYKEDAGER) val gjenståendeSykedager: Int,
+    @Description(MAKSDATO_SPEIL) val maksdato: LocalDate,
     @Description(YRKESAKTIVITETER) val yrkesaktiviteter: List<ApiSpeilV4Yrkesaktivitet>,
 ) : ApiPeriode
 
@@ -397,6 +405,7 @@ internal data class ApiSpeilV5Periode(
     @Description(PERIODE_FOM) val fom: LocalDate,
     @Description(PERIODE_TOM) val tom: LocalDate,
     @Description(GJENSTÅENDE_SYKEDAGER) val gjenståendeSykedager: Int,
+    @Description(MAKSDATO_SPEIL) val maksdato: LocalDate,
     @Description(YRKESAKTIVITETER) val yrkesaktiviteter: List<ApiSpeilV5Yrkesaktivitet>,
 ) : ApiPeriode
 
@@ -431,6 +440,7 @@ internal data class ApiInfotrygdV1Periode(
     @Description(PERIODE_FOM) val fom: LocalDate,
     @Description(PERIODE_TOM) val tom: LocalDate,
     @Description(GJENSTÅENDE_SYKEDAGER_INFOTRYGD) val gjenståendeSykedager: Int?,
+    @Description(MAKSDATO_INFOTRYGD) @Optional @JsonInclude(JsonInclude.Include.NON_NULL) val maksdato: LocalDate? = null,
     @Description(YRKESAKTIVITETER) val yrkesaktiviteter: List<ApiInfotrygdV1Yrkesaktivitet>,
 ) : ApiPeriode
 
@@ -533,6 +543,7 @@ private val EKSEMPEL =
                 fom = dato("2024-01-01"),
                 tom = dato("2024-01-31"),
                 gjenståendeSykedager = 225,
+                maksdato = dato("2024-12-11"),
                 yrkesaktiviteter =
                     listOf(
                         ApiSpeilV5Yrkesaktivitet(
@@ -549,6 +560,7 @@ private val EKSEMPEL =
                 fom = dato("2024-06-03"),
                 tom = dato("2024-06-28"),
                 gjenståendeSykedager = 214,
+                maksdato = dato("2025-04-24"),
                 yrkesaktiviteter =
                     listOf(
                         ApiInfotrygdV1Yrkesaktivitet(
@@ -595,19 +607,20 @@ private val BESKRIVELSE =
     fra mandag til fredag i utbetalingsperioden, også helligdager, minus feriedager i samme sykefraværstilfelle.
 
     `gjenståendeSykedager` er antall sykedager som var igjen av sykepengeretten etter den siste utbetalte dagen i perioden.
+    `maksdato` er den siste dagen med rett til sykepenger, og kommer fra den samme utbetalingen som `gjenståendeSykedager`.
 
     Hver periode har en `versjon`. Den sier hvor perioden kommer fra og hvilke felter som er garantert, og hver versjon har sitt eget skjema.
     Et felt som en versjon ikke garanterer, finnes ikke i skjemaet for den versjonen. Et felt som finnes, er aldri `null`, unntatt `organisasjonsnummer`,
-    og `gjenståendeSykedager` i `INFOTRYGD_V1` når Infotrygd ikke har maksdato.
+    og `gjenståendeSykedager` i `INFOTRYGD_V1` når Infotrygd ikke har maksdato. `maksdato` i `INFOTRYGD_V1` mangler da, og er valgfri i skjemaet.
 
-    | `versjon` | `kilde` | Datakilde | `mottaker` | `dagsats`, `beløp` | `gjenståendeSykedager` | `skjæringstidspunkt` | `usikkerGrad` | Gjelder |
-    |---|---|---|---|---|---|---|---|---|
-    | `SPEIL_V1` | `SPEIL` | `gamle_utbetalinger` | ✅ | ❌ | ✅ | ❌ | ❌ | utbetalt før 16.03.2022 |
-    | `SPEIL_V2` | `SPEIL` | `old_vedtak` og `old_utbetaling` | ❌ | ✅ | ❌ | ❌ | ❌ | utbetalt før 16.03.2022 |
-    | `SPEIL_V3` | `SPEIL` | `vedtak`, `oppdrag` og `utbetaling` | ✅ | ✅ | ✅ | ❌ | ❌ | utbetalt før 16.03.2022 |
-    | `SPEIL_V4` | `SPEIL` | `tbd.utbetaling` | ✅ | ✅ | ✅ | ❌ | ❌ | utbetalt etter 16.03.2022 |
-    | `SPEIL_V5` | `SPEIL` | `tbd.utbetaling` og `tbd.vedtak` | ✅ | ✅ | ✅ | ✅ | ❌ | vedtak fattet fra og med 27.11.2025 |
-    | `INFOTRYGD_V1` | `INFOTRYGD` | Infotrygd | ✅ | ✅ | ✅, men `null` uten maksdato | ✅ | ✅ | alle perioder fra Infotrygd |
+    | `versjon` | `kilde` | Datakilde | `mottaker` | `dagsats`, `beløp` | `gjenståendeSykedager` | `maksdato` | `skjæringstidspunkt` | `usikkerGrad` | Gjelder |
+    |---|---|---|---|---|---|---|---|---|---|
+    | `SPEIL_V1` | `SPEIL` | `gamle_utbetalinger` | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | utbetalt før 16.03.2022 |
+    | `SPEIL_V2` | `SPEIL` | `old_vedtak` og `old_utbetaling` | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | utbetalt før 16.03.2022 |
+    | `SPEIL_V3` | `SPEIL` | `vedtak`, `oppdrag` og `utbetaling` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | utbetalt før 16.03.2022 |
+    | `SPEIL_V4` | `SPEIL` | `tbd.utbetaling` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | utbetalt etter 16.03.2022 |
+    | `SPEIL_V5` | `SPEIL` | `tbd.utbetaling` og `tbd.vedtak` | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | vedtak fattet fra og med 27.11.2025 |
+    | `INFOTRYGD_V1` | `INFOTRYGD` | Infotrygd | ✅ | ✅ | ✅, men `null` uten maksdato | ✅, når Infotrygd har den | ✅ | ✅ | alle perioder fra Infotrygd |
 
     Alle versjonene har `fom`, `tom`, `grad` og `organisasjonsnummer`. En periode har bare én versjon, så utbetalinger med ulike
     versjoner havner i ulike perioder, også når de henger sammen i tid. Når samme utbetaling finnes i flere kilder i Speil,

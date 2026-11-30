@@ -17,7 +17,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 
 internal class GjenståendeSykedagerTest {
@@ -49,11 +48,11 @@ internal class GjenståendeSykedagerTest {
     }
 
     @Test
-    fun `senere utbetaling i Infotrygd gir SISTE_UTBETALING_I_INFOTRYGD med tallet fra spleis-api`() {
+    fun `senere utbetaling i Infotrygd gir MAKSDATO_I_INFOTRYGD med tallene fra Infotrygd, ikke fra spleis-api`() {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
-        infotrygd.perioder = listOf(utbetaling("2023-01-01", "2023-02-28"))
+        infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-03-10"))
         spleisApi.beregning = Maksdatoberegning.Beregning(120, LocalDate.parse("2023-02-28"), LocalDate.parse("2023-08-15"))
-        assertResultat(Resultat.sisteUtbetalingIInfotrygd(120, LocalDate.parse("2023-02-28")))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 8, vurdertTilOgMed = "2023-02-28", maksdato = "2023-03-10"))
     }
 
     @Test
@@ -65,7 +64,7 @@ internal class GjenståendeSykedagerTest {
                 utbetaling("2022-06-01", "2022-06-30", type = "FERIE"),
                 utbetaling("2023-02-01", "2023-02-28", type = "ARB_REF", organisasjonsnummer = "999263550", maksdato = "2023-12-01"),
             )
-        assertResultat(sisteUtbetalingIInfotrygd)
+        hent()
         assertEquals(listOf(LocalDate.parse("2000-01-01") to idag), infotrygd.forespørsler)
         assertEquals(listOf(infotrygd.perioder), spleisApi.mottattePerioder)
     }
@@ -98,7 +97,7 @@ internal class GjenståendeSykedagerTest {
     fun `182 dager etter siste utbetaling i Infotrygd gir ny rett, 181 dager gjør det ikke`() {
         infotrygd.perioder = listOf(utbetaling("2026-10-01", "2026-10-30", maksdato = "2026-11-13"))
         idag = LocalDate.parse("2027-04-29")
-        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30"))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30", maksdato = "2026-11-13"))
         idag = LocalDate.parse("2027-04-30")
         assertResultat(Resultat.ingenSykepengerSiste26Uker)
     }
@@ -108,7 +107,7 @@ internal class GjenståendeSykedagerTest {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
         infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28"))
         idag = LocalDate.parse("2023-08-01")
-        assertResultat(sisteUtbetalingIInfotrygd)
+        assertResultat(Resultat.manglerMaksdatoIInfotrygd)
     }
 
     @Test
@@ -123,17 +122,13 @@ internal class GjenståendeSykedagerTest {
     }
 
     @Test
-    fun `minst 182 dager opphold etter siste vedtak gir tallet fra spleis-api, også uten maksdato i Infotrygd`() {
+    fun `senere utbetaling i Infotrygd uten maksdato gir MANGLER_MAKSDATO_I_INFOTRYGD, også etter minst 182 dager opphold`() {
         lagreVedtak(tom = LocalDate.parse("2025-01-31"))
         idag = LocalDate.parse("2025-10-15")
-        spleisApi.beregning = Maksdatoberegning.Beregning(225, LocalDate.parse("2025-09-30"), LocalDate.parse("2026-08-14"))
-        val forventet = Resultat.sisteUtbetalingIInfotrygd(225, LocalDate.parse("2025-09-30"))
-        infotrygd.perioder = listOf(utbetaling("2025-09-01", "2025-09-30", maksdato = "2026-08-14"))
-        assertResultat(forventet)
         infotrygd.perioder = listOf(utbetaling("2025-09-01", "2025-09-30"))
-        assertResultat(forventet)
-        infotrygd.perioder = listOf(utbetaling("2025-02-01", "2025-02-28"), utbetaling("2025-09-01", "2025-09-30"))
-        assertResultat(forventet)
+        assertResultat(Resultat.manglerMaksdatoIInfotrygd)
+        infotrygd.perioder = listOf(utbetaling("2025-08-01", "2025-08-29", maksdato = "2026-08-14"), utbetaling("2025-09-01", "2025-09-30"))
+        assertResultat(Resultat.manglerMaksdatoIInfotrygd)
     }
 
     @Test
@@ -149,16 +144,16 @@ internal class GjenståendeSykedagerTest {
     fun `bare utbetalinger i Infotrygd gir gjenstående dager fra Infotrygds maksdato`() {
         idag = LocalDate.parse("2026-11-10")
         infotrygd.perioder = listOf(utbetaling("2026-10-01", "2026-10-30", maksdato = "2026-11-13"))
-        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30"))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30", maksdato = "2026-11-13"))
     }
 
     @Test
     fun `maksdato samme dag som eller før siste utbetalte dag gir 0`() {
         idag = LocalDate.parse("2026-11-10")
         infotrygd.perioder = listOf(utbetaling("2026-10-01", "2026-10-30", maksdato = "2026-10-30"))
-        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 0, vurdertTilOgMed = "2026-10-30"))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 0, vurdertTilOgMed = "2026-10-30", maksdato = "2026-10-30"))
         infotrygd.perioder = listOf(utbetaling("2026-10-01", "2026-10-30", maksdato = "2026-10-15"))
-        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 0, vurdertTilOgMed = "2026-10-30"))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 0, vurdertTilOgMed = "2026-10-30", maksdato = "2026-10-15"))
     }
 
     @Test
@@ -181,7 +176,7 @@ internal class GjenståendeSykedagerTest {
                 utbetaling("2026-10-31", "2026-11-05", type = "FERIE"),
                 utbetaling("2026-10-31", "2026-11-06", type = "TILBAKEFØRT"),
             )
-        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30"))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30", maksdato = "2026-11-13"))
     }
 
     @Test
@@ -193,7 +188,7 @@ internal class GjenståendeSykedagerTest {
                     utbetaling("2026-09-01", "2026-09-30", maksdato = "2026-12-31"),
                     utbetaling("2026-10-01", "2026-10-30", maksdato = "2026-11-13", type = type),
                 )
-            assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30"))
+            assertResultat(maksdatoIInfotrygd(gjenståendeDager = 10, vurdertTilOgMed = "2026-10-30", maksdato = "2026-11-13"))
         }
     }
 
@@ -205,7 +200,7 @@ internal class GjenståendeSykedagerTest {
                 utbetaling("2023-02-01", "2023-02-28", maksSykepengedager = 260),
                 utbetaling("2022-06-01", "2022-06-30", maksSykepengedager = 248),
             )
-        assertResultat(sisteUtbetalingIInfotrygd)
+        hent()
         assertEquals(listOf(260), spleisApi.mottatteMaksSykepengedager)
     }
 
@@ -214,29 +209,34 @@ internal class GjenståendeSykedagerTest {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
         listOf(60, 0).forEach { maksSykepengedager ->
             infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksSykepengedager = maksSykepengedager))
-            assertResultat(sisteUtbetalingIInfotrygd)
+            hent()
         }
         assertEquals(listOf(248, 248), spleisApi.mottatteMaksSykepengedager)
     }
 
     @Test
-    fun `siste utbetaling i Infotrygd uten maksSykepengedager gir feil`() {
+    fun `feil i kallet til spleis-api gir likevel svar fra Infotrygd, uten sammenligning`() {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
-        infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksSykepengedager = null))
-        assertThrows<IllegalStateException> { runBlocking { gjenståendeSykedager.hent(Personidentifikator(FØDSELSNUMMER)) } }
+        infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-03-10"))
+        spleisApi.feil = IllegalStateException("spleis-api svarte 500")
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 8, vurdertTilOgMed = "2023-02-28", maksdato = "2023-03-10"))
+        spleisApi.feil = null
+        infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-03-10", maksSykepengedager = null))
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 8, vurdertTilOgMed = "2023-02-28", maksdato = "2023-03-10"))
+        listOf("LIK", "ULIK", "MANGLER_MAKSDATO").forEach { utfall -> assertEquals(null, sammenligninger(utfall), "utfall=$utfall") }
     }
 
     @Test
     fun `sammenligner tallet fra spleis-api med Infotrygds maksdato uten å endre resultatet`() {
         lagreVedtak(tom = LocalDate.parse("2023-01-31"))
         infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-06-29"))
-        assertResultat(sisteUtbetalingIInfotrygd)
+        assertResultat(maksdatoIInfotrygd(gjenståendeDager = 87, vurdertTilOgMed = "2023-02-28", maksdato = "2023-06-29"))
         infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-06-30"))
-        assertResultat(sisteUtbetalingIInfotrygd)
+        hent()
         infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28", maksdato = "2023-06-26"))
-        assertResultat(sisteUtbetalingIInfotrygd)
+        hent()
         infotrygd.perioder = listOf(utbetaling("2023-02-01", "2023-02-28"))
-        assertResultat(sisteUtbetalingIInfotrygd)
+        assertResultat(Resultat.manglerMaksdatoIInfotrygd)
 
         mapOf("LIK" to 1.0, "ULIK" to 2.0, "MANGLER_MAKSDATO" to 1.0).forEach { (utfall, antall) ->
             assertEquals(antall, sammenligninger(utfall), "utfall=$utfall")
@@ -261,21 +261,26 @@ internal class GjenståendeSykedagerTest {
     private fun lagreVedtak(
         tom: LocalDate,
         gjenståendeSykedager: Int = 221,
-    ) = tbdUtbetalingHåndterer.lagreVedtak(tom = tom, gjenståendeSykedager = gjenståendeSykedager)
+        maksdato: LocalDate = MAKSDATO_I_SPLEIS,
+    ) = tbdUtbetalingHåndterer.lagreVedtak(tom = tom, gjenståendeSykedager = gjenståendeSykedager, maksdato = maksdato)
+
+    private fun hent() = runBlocking { gjenståendeSykedager.hent(Personidentifikator(FØDSELSNUMMER)) }
 
     private fun assertResultat(forventet: Resultat) {
-        assertEquals(forventet, runBlocking { gjenståendeSykedager.hent(Personidentifikator(FØDSELSNUMMER)) })
+        assertEquals(forventet, hent())
     }
 
     private fun vedtakINyLøsning(
         gjenståendeDager: Int,
         vurdertTilOgMed: String,
-    ) = Resultat.vedtakINyLøsning(gjenståendeDager, LocalDate.parse(vurdertTilOgMed))
+        maksdato: LocalDate = MAKSDATO_I_SPLEIS,
+    ) = Resultat.vedtakINyLøsning(gjenståendeDager, LocalDate.parse(vurdertTilOgMed), maksdato)
 
     private fun maksdatoIInfotrygd(
         gjenståendeDager: Int,
         vurdertTilOgMed: String,
-    ) = Resultat.maksdatoIInfotrygd(gjenståendeDager, LocalDate.parse(vurdertTilOgMed))
+        maksdato: String,
+    ) = Resultat.maksdatoIInfotrygd(gjenståendeDager, LocalDate.parse(vurdertTilOgMed), LocalDate.parse(maksdato))
 
     private fun utbetaling(
         fom: String,
@@ -302,6 +307,7 @@ internal class GjenståendeSykedagerTest {
 
     private class FalskSpleisApi : Maksdatoberegning {
         var beregning = Maksdatoberegning.Beregning(87, LocalDate.parse("2023-02-28"), LocalDate.parse("2023-06-29"))
+        var feil: Exception? = null
         val mottattePerioder = mutableListOf<List<Infotrygdperiode>>()
         val mottatteMaksSykepengedager = mutableListOf<Int>()
 
@@ -312,11 +318,12 @@ internal class GjenståendeSykedagerTest {
         ): Maksdatoberegning.Beregning {
             mottattePerioder.add(infotrygdperioder)
             mottatteMaksSykepengedager.add(maksSykepengedager)
+            feil?.let { throw it }
             return beregning
         }
     }
 
     private companion object {
-        private val sisteUtbetalingIInfotrygd = Resultat.sisteUtbetalingIInfotrygd(87, LocalDate.parse("2023-02-28"))
+        private val MAKSDATO_I_SPLEIS = LocalDate.parse("2023-12-29")
     }
 }

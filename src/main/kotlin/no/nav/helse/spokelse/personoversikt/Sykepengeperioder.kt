@@ -55,6 +55,10 @@ internal sealed interface UtbetaltLinjeMedSkjæringstidspunkt :
     val skjæringstidspunkt: LocalDate
 }
 
+internal sealed interface UtbetaltLinjeMedMaksdato : UtbetaltLinjeMedGjenståendeSykedager {
+    val maksdato: LocalDate
+}
+
 internal data class SpeilV1Linje(
     override val personidentifikator: Personidentifikator,
     override val organisasjonsnummer: String?,
@@ -108,10 +112,11 @@ internal data class SpeilV4Linje(
     override val dagsats: Int,
     override val beløp: Int,
     override val gjenståendeSykedager: Int,
+    override val maksdato: LocalDate,
     override val utbetaltTidspunkt: Instant,
 ) : UtbetaltLinjeMedMottaker,
     UtbetaltLinjeMedBeløp,
-    UtbetaltLinjeMedGjenståendeSykedager {
+    UtbetaltLinjeMedMaksdato {
     override val versjon get() = Versjon.SPEIL_V4
 }
 
@@ -125,10 +130,11 @@ internal data class SpeilV5Linje(
     override val dagsats: Int,
     override val beløp: Int,
     override val gjenståendeSykedager: Int,
+    override val maksdato: LocalDate,
     override val utbetaltTidspunkt: Instant,
     override val skjæringstidspunkt: LocalDate,
 ) : UtbetaltLinjeMedSkjæringstidspunkt,
-    UtbetaltLinjeMedGjenståendeSykedager {
+    UtbetaltLinjeMedMaksdato {
     override val versjon get() = Versjon.SPEIL_V5
 }
 
@@ -145,6 +151,7 @@ internal data class InfotrygdV1Linje(
     override val skjæringstidspunkt: LocalDate,
     // null når Infotrygd ikke har maksdato.
     val gjenståendeSykedager: Int?,
+    val maksdato: LocalDate?,
 ) : UtbetaltLinjeMedSkjæringstidspunkt {
     override val versjon get() = Versjon.INFOTRYGD_V1
 }
@@ -232,6 +239,7 @@ internal data class SpeilV4Periode(
     override val fom: LocalDate,
     override val tom: LocalDate,
     val gjenståendeSykedager: Int,
+    val maksdato: LocalDate,
     override val yrkesaktiviteter: List<Yrkesaktivitet<Mottakerutbetalinger<UtbetalingsperiodeMedBeløp>>>,
 ) : Sykepengeperiode {
     override val versjon get() = Versjon.SPEIL_V4
@@ -242,6 +250,7 @@ internal data class SpeilV5Periode(
     override val fom: LocalDate,
     override val tom: LocalDate,
     val gjenståendeSykedager: Int,
+    val maksdato: LocalDate,
     override val yrkesaktiviteter: List<Yrkesaktivitet<Mottakerutbetalinger<UtbetalingsperiodeMedBeløp>>>,
 ) : Sykepengeperiode {
     override val versjon get() = Versjon.SPEIL_V5
@@ -252,6 +261,7 @@ internal data class InfotrygdV1Periode(
     override val fom: LocalDate,
     override val tom: LocalDate,
     val gjenståendeSykedager: Int?,
+    val maksdato: LocalDate?,
     override val yrkesaktiviteter: List<Yrkesaktivitet<Mottakerutbetalinger<InfotrygdUtbetalingsperiode>>>,
 ) : Sykepengeperiode {
     override val versjon get() = Versjon.INFOTRYGD_V1
@@ -262,30 +272,42 @@ internal fun List<UtbetaltLinje>.somSykepengeperioder(): List<Sykepengeperiode> 
     return Versjon.entries
         .flatMap { versjon ->
             when (versjon) {
-                Versjon.SPEIL_V1 ->
+                Versjon.SPEIL_V1 -> {
                     linjer.filterIsInstance<SpeilV1Linje>().somPerioder({ linjerIPerioden, yrkesaktiviteter -> SpeilV1Periode(linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, yrkesaktiviteter) }) {
                         it.perMottaker(::somUtbetalingsperioder)
                     }
-                Versjon.SPEIL_V2 ->
+                }
+
+                Versjon.SPEIL_V2 -> {
                     linjer.filterIsInstance<SpeilV2Linje>().somPerioder({ linjerIPerioden, yrkesaktiviteter -> SpeilV2Periode(linjerIPerioden.fom, linjerIPerioden.tom, yrkesaktiviteter) }) {
                         listOf(UtbetalingerUtenKjentMottaker(somUtbetalingsperioderMedBeløp(it)))
                     }
-                Versjon.SPEIL_V3 ->
+                }
+
+                Versjon.SPEIL_V3 -> {
                     linjer.filterIsInstance<SpeilV3Linje>().somPerioder({ linjerIPerioden, yrkesaktiviteter -> SpeilV3Periode(linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, yrkesaktiviteter) }) {
                         it.perMottaker(::somUtbetalingsperioderMedBeløp)
                     }
-                Versjon.SPEIL_V4 ->
-                    linjer.filterIsInstance<SpeilV4Linje>().somPerioder({ linjerIPerioden, yrkesaktiviteter -> SpeilV4Periode(linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, yrkesaktiviteter) }) {
-                        it.perMottaker(::somUtbetalingsperioderMedBeløp)
-                    }
-                Versjon.SPEIL_V5 ->
-                    linjer.filterIsInstance<SpeilV5Linje>().somPerioderPerTilfelle({ skjæringstidspunkt, linjerIPerioden, yrkesaktiviteter ->
-                        SpeilV5Periode(skjæringstidspunkt, linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, yrkesaktiviteter)
+                }
+
+                Versjon.SPEIL_V4 -> {
+                    linjer.filterIsInstance<SpeilV4Linje>().somPerioder({ linjerIPerioden, yrkesaktiviteter ->
+                        SpeilV4Periode(linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, linjerIPerioden.maksdato, yrkesaktiviteter)
                     }) { it.perMottaker(::somUtbetalingsperioderMedBeløp) }
-                Versjon.INFOTRYGD_V1 ->
+                }
+
+                Versjon.SPEIL_V5 -> {
+                    linjer.filterIsInstance<SpeilV5Linje>().somPerioderPerTilfelle({ skjæringstidspunkt, linjerIPerioden, yrkesaktiviteter ->
+                        SpeilV5Periode(skjæringstidspunkt, linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, linjerIPerioden.maksdato, yrkesaktiviteter)
+                    }) { it.perMottaker(::somUtbetalingsperioderMedBeløp) }
+                }
+
+                Versjon.INFOTRYGD_V1 -> {
                     linjer.filterIsInstance<InfotrygdV1Linje>().somPerioderPerTilfelle({ skjæringstidspunkt, linjerIPerioden, yrkesaktiviteter ->
-                        InfotrygdV1Periode(skjæringstidspunkt, linjerIPerioden.fom, linjerIPerioden.tom, linjerIPerioden.gjenståendeSykedager, yrkesaktiviteter)
+                        val sisteLinje = linjerIPerioden.sisteLinje
+                        InfotrygdV1Periode(skjæringstidspunkt, linjerIPerioden.fom, linjerIPerioden.tom, sisteLinje.gjenståendeSykedager, sisteLinje.maksdato, yrkesaktiviteter)
                     }) { it.perMottaker(::somInfotrygdUtbetalingsperioder) }
+                }
             }
         }.sortedWith(compareBy({ it.fom }, { it.versjon }))
 }
@@ -330,8 +352,10 @@ private val List<UtbetaltLinje>.tom get() = maxOf { it.tom }
 
 // Gjenstående sykedager ved slutten av perioden er tallet fra linjen som slutter sist. Slutter flere linjer samme dag,
 // brukes tallet fra utbetalingen som ble gjort sist, fordi det er den ferskeste utregningen for den dagen.
-private val List<UtbetaltLinjeMedGjenståendeSykedager>.gjenståendeSykedager get() = maxWith(compareBy({ it.tom }, { it.utbetaltTidspunkt })).gjenståendeSykedager
-private val List<InfotrygdV1Linje>.gjenståendeSykedager get() = maxBy { it.tom }.gjenståendeSykedager
+private val <L : UtbetaltLinjeMedGjenståendeSykedager> List<L>.sisteUtregning get() = maxWith(compareBy({ it.tom }, { it.utbetaltTidspunkt }))
+private val List<UtbetaltLinjeMedGjenståendeSykedager>.gjenståendeSykedager get() = sisteUtregning.gjenståendeSykedager
+private val List<UtbetaltLinjeMedMaksdato>.maksdato get() = sisteUtregning.maksdato
+private val List<InfotrygdV1Linje>.sisteLinje get() = maxBy { it.tom }
 
 private fun <L : UtbetaltLinje, M> List<L>.somYrkesaktiviteter(mottakere: (List<L>) -> List<M>) =
     groupBy { it.organisasjonsnummer }

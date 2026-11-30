@@ -1,6 +1,7 @@
 package no.nav.helse.spokelse.gjenstaendesykedager
 
 import io.micrometer.core.instrument.MeterRegistry
+import kotlinx.coroutines.CancellationException
 import no.nav.helse.spokelse.felles.Infotrygdperiode
 import no.nav.helse.spokelse.felles.Personidentifikator
 import no.nav.helse.spokelse.felles.ukedager
@@ -13,7 +14,6 @@ private val logger = navngittLogger("no.nav.helse.spokelse.gjenstaendesykedager.
 
 internal enum class Grunnlag {
     VEDTAK_I_NY_LØSNING,
-    SISTE_UTBETALING_I_INFOTRYGD,
     MAKSDATO_I_INFOTRYGD,
     MANGLER_MAKSDATO_I_INFOTRYGD,
     INGEN_SYKEPENGER_SISTE_26_UKER,
@@ -31,25 +31,23 @@ internal class GjenståendeSykedager(
         val grunnlag: Grunnlag,
         val gjenståendeDager: Int?,
         val vurdertTilOgMed: LocalDate?,
+        val maksdato: LocalDate?,
     ) {
         internal companion object {
             internal fun vedtakINyLøsning(
                 gjenståendeDager: Int,
                 vurdertTilOgMed: LocalDate,
-            ) = Resultat(Grunnlag.VEDTAK_I_NY_LØSNING, gjenståendeDager, vurdertTilOgMed)
+                maksdato: LocalDate,
+            ) = Resultat(Grunnlag.VEDTAK_I_NY_LØSNING, gjenståendeDager, vurdertTilOgMed, maksdato)
 
             internal fun maksdatoIInfotrygd(
                 gjenståendeDager: Int,
                 vurdertTilOgMed: LocalDate,
-            ) = Resultat(Grunnlag.MAKSDATO_I_INFOTRYGD, gjenståendeDager, vurdertTilOgMed)
+                maksdato: LocalDate,
+            ) = Resultat(Grunnlag.MAKSDATO_I_INFOTRYGD, gjenståendeDager, vurdertTilOgMed, maksdato)
 
-            internal fun sisteUtbetalingIInfotrygd(
-                gjenståendeDager: Int,
-                vurdertTilOgMed: LocalDate,
-            ) = Resultat(Grunnlag.SISTE_UTBETALING_I_INFOTRYGD, gjenståendeDager, vurdertTilOgMed)
-
-            internal val manglerMaksdatoIInfotrygd = Resultat(Grunnlag.MANGLER_MAKSDATO_I_INFOTRYGD, null, null)
-            internal val ingenSykepengerSiste26Uker = Resultat(Grunnlag.INGEN_SYKEPENGER_SISTE_26_UKER, null, null)
+            internal val manglerMaksdatoIInfotrygd = Resultat(Grunnlag.MANGLER_MAKSDATO_I_INFOTRYGD, null, null, null)
+            internal val ingenSykepengerSiste26Uker = Resultat(Grunnlag.INGEN_SYKEPENGER_SISTE_26_UKER, null, null, null)
         }
     }
 
@@ -77,18 +75,37 @@ internal class GjenståendeSykedager(
 
         if (sisteVedtak == null) return maksdatoIInfotrygd(checkNotNull(sisteUtbetaling))
         if (sisteUtbetaling == null || sisteUtbetaling.tom <= sisteVedtak.vurdertTilOgMed) {
-            return Resultat.vedtakINyLøsning(sisteVedtak.gjenståendeDager, sisteVedtak.vurdertTilOgMed)
+            return Resultat.vedtakINyLøsning(sisteVedtak.gjenståendeDager, sisteVedtak.vurdertTilOgMed, sisteVedtak.maksdato)
         }
-        val beregning = maksdatoberegning.beregnGjenståendeSykedager(personidentifikator, perioderIInfotrygd, sisteUtbetaling.maksSykepengedagerTilSpleis())
-        rapporterSammenligningMedInfotrygd(personidentifikator, sammenlign(beregning.maksdato, sisteUtbetaling.maksdato))
-        return Resultat.sisteUtbetalingIInfotrygd(beregning.gjenståendeDager, beregning.vurdertTilOgMed)
+        sammenlignMedSpleisApi(personidentifikator, perioderIInfotrygd, sisteUtbetaling)
+        return maksdatoIInfotrygd(sisteUtbetaling)
     }
 
-    private fun rapporterSammenligningMedInfotrygd(
+    private suspend fun sammenlignMedSpleisApi(
         personidentifikator: Personidentifikator,
-        sammenligning: Sammenligning,
+        perioderIInfotrygd: List<Infotrygdperiode>,
+        sisteUtbetaling: Infotrygdperiode,
     ) {
-        meterRegistry.counter("gjenstaende_sykedager_sammenligning_med_infotrygd", "utfall", sammenligning.utfall.name).increment()
+        val beregning =
+            try {
+                maksdatoberegning.beregnGjenståendeSykedager(
+                    personidentifikator,
+                    perioderIInfotrygd,
+                    sisteUtbetaling.maksSykepengedagerTilSpleis(),
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                return logger.error(
+                    "Klarte ikke sammenligne Infotrygds maksdato med beregningen fra spleis-api",
+                    exception,
+                    "fødselsnummer" to personidentifikator.toString(),
+                )
+            }
+        val sammenligning = sammenlign(beregning.maksdato, sisteUtbetaling.maksdato)
+        meterRegistry
+            .counter("gjenstaende_sykedager_sammenligning_med_infotrygd", "utfall", sammenligning.utfall.name)
+            .increment()
         logger.info(
             "Sammenligner maksdatoen fra spleis-api med Infotrygds maksdato",
             "fødselsnummer" to personidentifikator.toString(),
@@ -117,6 +134,7 @@ internal class GjenståendeSykedager(
         return Resultat.maksdatoIInfotrygd(
             gjenståendeDager = ukedager(fom = vurdertTilOgMed.plusDays(1), tom = maksdato),
             vurdertTilOgMed = vurdertTilOgMed,
+            maksdato = maksdato,
         )
     }
 
@@ -136,6 +154,7 @@ internal class GjenståendeSykedager(
 
         // 26 uker, som TILSTREKKELIG_OPPHOLD_I_SYKEDAGER i maksdatoberegningen i spleis.
         private const val TILSTREKKELIG_OPPHOLD_I_DAGER = 182
+
         // Negativt når til er før fra.
         private fun ukedagerMellom(
             fra: LocalDate,

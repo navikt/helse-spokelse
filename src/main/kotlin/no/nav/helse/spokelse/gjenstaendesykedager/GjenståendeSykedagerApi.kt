@@ -54,20 +54,27 @@ internal data class ApiGjenståendeSykedager(
     @Description("Hva svaret bygger på. Se beskrivelsen av endepunktet. Nye verdier kan komme. Konsumenten må tåle dem.")
     val grunnlag: ApiGjenståendeSykedagerGrunnlag,
     @Description(
-        "Antall sykedager personen hadde igjen per `vurdertTilOgMed`. Bare med når `grunnlag` er `VEDTAK_I_NY_LØSNING`, " +
-            "`SISTE_UTBETALING_I_INFOTRYGD` eller `MAKSDATO_I_INFOTRYGD`. Mangler ellers. Er aldri `null`.",
+        "Antall sykedager personen hadde igjen per `vurdertTilOgMed`. Bare med når `grunnlag` er `VEDTAK_I_NY_LØSNING` " +
+            "eller `MAKSDATO_I_INFOTRYGD`. Mangler ellers. Er aldri `null`.",
     )
     @Min(0)
     @Optional
     val gjenståendeDager: Int? = null,
-    @Description("Dagen tallet gjelder for. Bare med sammen med `gjenståendeDager`. Mangler ellers.")
+    @Description("Siste dag i siste vedtak, i ny løsning eller i Infotrygd. Bare med sammen med `gjenståendeDager`. Mangler ellers.")
     @Optional
     val vurdertTilOgMed: LocalDate? = null,
+    @Description(
+        "Maksdatoen fra siste vedtak, i ny løsning eller i Infotrygd. Bare med sammen med `gjenståendeDager`.",
+    )
+    @Optional
+    val maksdato: LocalDate? = null,
 )
 
 @Serializable
 internal enum class ApiGjenståendeSykedagerGrunnlag {
     VEDTAK_I_NY_LØSNING,
+
+    @Deprecated("Utgått. Sendes ikke lenger, men står i kontrakten så konsumentene ikke brekker.")
     SISTE_UTBETALING_I_INFOTRYGD,
     MAKSDATO_I_INFOTRYGD,
     MANGLER_MAKSDATO_I_INFOTRYGD,
@@ -112,6 +119,7 @@ internal fun Route.gjenståendeSykedagerApi(
             "grunnlag" to response.grunnlag.name,
             "gjenståendeDager" to response.gjenståendeDager?.toString(),
             "vurdertTilOgMed" to response.vurdertTilOgMed?.toString(),
+            "maksdato" to response.maksdato?.toString(),
         )
         tellUtfall(resultat.grunnlag)
         call.respond(HttpStatusCode.OK, response)
@@ -125,13 +133,13 @@ private fun GjenståendeSykedager.Resultat.tilApi() =
         grunnlag =
             when (grunnlag) {
                 Grunnlag.VEDTAK_I_NY_LØSNING -> ApiGjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING
-                Grunnlag.SISTE_UTBETALING_I_INFOTRYGD -> ApiGjenståendeSykedagerGrunnlag.SISTE_UTBETALING_I_INFOTRYGD
                 Grunnlag.MAKSDATO_I_INFOTRYGD -> ApiGjenståendeSykedagerGrunnlag.MAKSDATO_I_INFOTRYGD
                 Grunnlag.MANGLER_MAKSDATO_I_INFOTRYGD -> ApiGjenståendeSykedagerGrunnlag.MANGLER_MAKSDATO_I_INFOTRYGD
                 Grunnlag.INGEN_SYKEPENGER_SISTE_26_UKER -> ApiGjenståendeSykedagerGrunnlag.INGEN_SYKEPENGER_SISTE_26_UKER
             },
         gjenståendeDager = gjenståendeDager,
         vurdertTilOgMed = vurdertTilOgMed,
+        maksdato = maksdato,
     )
 
 private suspend fun RoutingContext.personidentifikatorFraRequest(): Personidentifikator? {
@@ -156,18 +164,26 @@ private fun RouteConfig.gjenståendeSykedagerDokumentasjon() {
             body<ApiGjenståendeSykedager> {
                 example("vedtakINyLøsning") {
                     summary = "Siste vedtak er i ny løsning"
-                    value = ApiGjenståendeSykedager(ApiGjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING, 112, LocalDate.parse("2026-09-30"))
-                }
-                example("sisteUtbetalingIInfotrygd") {
-                    summary = "Infotrygd har utbetalt etter siste vedtak"
-                    value = ApiGjenståendeSykedager(ApiGjenståendeSykedagerGrunnlag.SISTE_UTBETALING_I_INFOTRYGD, 87, LocalDate.parse("2026-10-30"))
+                    value =
+                        ApiGjenståendeSykedager(
+                            ApiGjenståendeSykedagerGrunnlag.VEDTAK_I_NY_LØSNING,
+                            112,
+                            LocalDate.parse("2026-09-30"),
+                            LocalDate.parse("2027-03-10"),
+                        )
                 }
                 example("maksdatoIInfotrygd") {
-                    summary = "Siste sykefravær er bare i Infotrygd, og Infotrygd har maksdato"
-                    value = ApiGjenståendeSykedager(ApiGjenståendeSykedagerGrunnlag.MAKSDATO_I_INFOTRYGD, 10, LocalDate.parse("2026-10-30"))
+                    summary = "Siste vedtak er i Infotrygd, og Infotrygd har maksdato"
+                    value =
+                        ApiGjenståendeSykedager(
+                            ApiGjenståendeSykedagerGrunnlag.MAKSDATO_I_INFOTRYGD,
+                            10,
+                            LocalDate.parse("2026-10-30"),
+                            LocalDate.parse("2026-11-13"),
+                        )
                 }
                 example("manglerMaksdatoIInfotrygd") {
-                    summary = "Siste sykefravær er bare i Infotrygd, men Infotrygd har ingen maksdato"
+                    summary = "Siste vedtak er i Infotrygd, men Infotrygd har ingen maksdato"
                     value = ApiGjenståendeSykedager(ApiGjenståendeSykedagerGrunnlag.MANGLER_MAKSDATO_I_INFOTRYGD)
                 }
                 example("ingenSykepengerSiste26Uker") {
@@ -183,7 +199,7 @@ private fun RouteConfig.gjenståendeSykedagerDokumentasjon() {
             }
         }
         code(HttpStatusCode.InternalServerError) {
-            description = "Uventet feil, for eksempel at oppslaget mot Infotrygd eller beregningen i spleis-api feilet. Prøv igjen senere."
+            description = "Uventet feil, for eksempel at oppslaget mot Infotrygd feilet. Prøv igjen senere."
             problemJson()
         }
     }
@@ -196,22 +212,24 @@ private val BESKRIVELSE =
     Konsumenter: AAP (`behandlingsflyt` og `postmottak-backend`) og Personoversikt (`modiapersonoversikt-api`).
 
     Alle utfall av oppslaget gir `200` med feltet `grunnlag`:
-    - `VEDTAK_I_NY_LØSNING`: Tallet er beregnet da siste vedtak ble fattet. `vurdertTilOgMed` er siste dag i vedtaket.
-    - `SISTE_UTBETALING_I_INFOTRYGD`: Infotrygd har en utbetaling etter siste vedtak. Tallet beregnes ved oppslaget, med dager
-      fra begge løsninger og de samme reglene som saksbehandlingen i ny løsning. `vurdertTilOgMed` er siste dag i siste utbetaling
-      i Infotrygd. Alle hverdager i en utbetalingsperiode i Infotrygd teller som utbetalt, så tallet kan bli for lavt.
-    - `MAKSDATO_I_INFOTRYGD`: Personen har ingen vedtak i ny løsning, bare utbetalinger i Infotrygd. Tallet er ukedagene
-      (mandag–fredag, helligdager telles med) fra dagen etter `vurdertTilOgMed` til og med Infotrygds maksdato.
+    - `VEDTAK_I_NY_LØSNING`: Siste vedtak er i ny løsning. Tallet og `maksdato` er beregnet da vedtaket ble fattet.
+      `vurdertTilOgMed` er siste dag i vedtaket.
+    - `MAKSDATO_I_INFOTRYGD`: Siste vedtak er i Infotrygd, enten fordi personen ikke har vedtak i ny løsning, eller fordi
+      Infotrygd har en utbetaling etter siste vedtak i ny løsning. `maksdato` er Infotrygds maksdato. Tallet er ukedagene
+      (mandag–fredag, helligdager telles med) fra dagen etter `vurdertTilOgMed` til og med `maksdato`.
       `vurdertTilOgMed` er siste dag i siste utbetaling i Infotrygd.
-    - `MANGLER_MAKSDATO_I_INFOTRYGD`: Som `MAKSDATO_I_INFOTRYGD`, men Infotrygd har ingen maksdato. Ingen tall.
+    - `MANGLER_MAKSDATO_I_INFOTRYGD`: Som `MAKSDATO_I_INFOTRYGD`, men Infotrygd har ingen maksdato. Ingen tall og ingen `maksdato`.
     - `INGEN_SYKEPENGER_SISTE_26_UKER`: Vi finner ingen vedtak eller utbetalinger de siste 26 ukene. Personen får full rett
       ved ny sykdom. Ingen tall. Sykdom som ikke er behandlet ennå, er ikke med, så personen kan ha brukt dager vi ikke ser.
       Vedtak fra før 16. mars 2022 og annullerte vedtak er heller ikke med.
+    - `SISTE_UTBETALING_I_INFOTRYGD`: Utgått og sendes ikke lenger. Vi sender `MAKSDATO_I_INFOTRYGD` eller
+      `MANGLER_MAKSDATO_I_INFOTRYGD` i stedet.
 
     Nye verdier i `grunnlag` kan komme. Konsumenten må tåle dem.
 
     **Tallet gjelder per `vurdertTilOgMed`, ikke per i dag.** `gjenståendeDager` er antall sykedager personen hadde igjen
     per `vurdertTilOgMed`. Det eneste vi sjekker mot dagen i dag, er om personen har fått ny rett etter 26 uker uten sykepenger.
+    Tallet og `maksdato` følger siste vedtak uendret, i ny løsning eller i Infotrygd.
 
     For `VEDTAK_I_NY_LØSNING` tar tallet hensyn til dette fram til og med `vurdertTilOgMed`:
     - sykedager hos alle arbeidsgivere og sykedager utbetalt i Infotrygd

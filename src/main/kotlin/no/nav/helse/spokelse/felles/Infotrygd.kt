@@ -112,6 +112,7 @@ internal class Infotrygd(
         val fom = dato("fom")
         val tom = dato("tom")
         val dagsats = path("dagsats").asInt()
+        val maksdato = datoEllerNull("maksdato")
         return InfotrygdV1Linje(
             personidentifikator = personidentifikator,
             organisasjonsnummer = path("organisasjonsnummer").takeUnless { it.isMissingOrNull() }?.asString(),
@@ -124,7 +125,8 @@ internal class Infotrygd(
             usikkerGrad = path("tags").values().any { it.asString() == "UsikkerGrad" },
             skjæringstidspunkt = skjæringstidspunkt,
             // Samme regnestykke som Spleis bruker for gjenstående dager i Maksdatokontekst.beregnMaksdato.
-            gjenståendeSykedager = datoEllerNull("maksdato")?.let { maksdato -> ukedager(tom.plusDays(1), maksdato) },
+            gjenståendeSykedager = maksdato?.let { ukedager(tom.plusDays(1), it) },
+            maksdato = maksdato,
         )
     }
 
