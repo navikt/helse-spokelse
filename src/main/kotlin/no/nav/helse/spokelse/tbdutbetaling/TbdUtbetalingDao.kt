@@ -48,11 +48,12 @@ internal class TbdUtbetalingDao(
 
         asSQL(
             """
-            INSERT INTO tbdUtbetaling_Utbetaling(kilde, gjenstaaendeSykedager, arbeidsgiverFagsystemId, personFagsystemId, fodselsnummer, korrelasjonsId, sistUtbetalt, organisasjonsnummer)
-            VALUES (:meldingId, :gjenstaaendeSykedager, :arbeidsgiverFagsystemId, :personFagsystemId, :fodselsnummer, :korrelasjonsId, :sistUtbetalt, :organisasjonsnummer)
+            INSERT INTO tbdUtbetaling_Utbetaling(kilde, gjenstaaendeSykedager, maksdato, arbeidsgiverFagsystemId, personFagsystemId, fodselsnummer, korrelasjonsId, sistUtbetalt, organisasjonsnummer)
+            VALUES (:meldingId, :gjenstaaendeSykedager, :maksdato, :arbeidsgiverFagsystemId, :personFagsystemId, :fodselsnummer, :korrelasjonsId, :sistUtbetalt, :organisasjonsnummer)
             """.trimIndent(),
             "meldingId" to meldingId,
             "gjenstaaendeSykedager" to utbetaling.gjenståendeSykedager,
+            "maksdato" to utbetaling.maksdato,
             "arbeidsgiverFagsystemId" to utbetaling.arbeidsgiverOppdrag?.fagsystemId,
             "personFagsystemId" to utbetaling.personOppdrag?.fagsystemId,
             "fodselsnummer" to utbetaling.fødselsnummer,
@@ -90,12 +91,15 @@ internal class TbdUtbetalingDao(
             val utbetalingslinjer = session.hentUtbetalingslinjer(fødselsnummer, fom, tom)
 
             fun oppdrag(fagsystemId: String?) = fagsystemId?.let { id -> utbetalingslinjer[id]?.let { Oppdrag(id, it) } }
+            // Meldingen gir maksdato til rader som MaksdatoBackfill ikke har fylt ennå. Fjernes sammen med backfillen.
             asSQL(
                 """
-                SELECT gjenstaaendeSykedager, arbeidsgiverFagsystemId, personFagsystemId, korrelasjonsId, sistUtbetalt, organisasjonsnummer
-                FROM tbdUtbetaling_Utbetaling
-                WHERE fodselsnummer = :fodselsnummer
-                AND (arbeidsgiverAnnuleringskilde IS NULL OR personAnnuleringskilde IS NULL)
+                SELECT u.gjenstaaendeSykedager, COALESCE(u.maksdato, CAST(m.melding ->> 'maksdato' AS DATE)) AS maksdato,
+                    u.arbeidsgiverFagsystemId, u.personFagsystemId, u.korrelasjonsId, u.sistUtbetalt, u.organisasjonsnummer
+                FROM tbdUtbetaling_Utbetaling u
+                JOIN tbdUtbetaling_Melding m ON m.id = u.kilde
+                WHERE u.fodselsnummer = :fodselsnummer
+                AND (u.arbeidsgiverAnnuleringskilde IS NULL OR u.personAnnuleringskilde IS NULL)
                 """.trimIndent(),
                 "fodselsnummer" to fødselsnummer,
             ).list(session) { row ->
@@ -106,6 +110,7 @@ internal class TbdUtbetalingDao(
                     fødselsnummer = fødselsnummer,
                     korrelasjonsId = row.uuid("korrelasjonsId"),
                     gjenståendeSykedager = row.int("gjenstaaendeSykedager"),
+                    maksdato = row.localDate("maksdato"),
                     arbeidsgiverOppdrag = arbeidsgiverOppdrag,
                     personOppdrag = personOppdrag,
                     sistUtbetalt = row.localDateTime("sistUtbetalt"),

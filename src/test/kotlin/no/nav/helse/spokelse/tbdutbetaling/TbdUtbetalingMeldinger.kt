@@ -14,6 +14,7 @@ internal fun utbetalingUtbetalt(
     fødselsnummer: String = "12345678911",
     organisasjonsnummer: String = "987654321",
     gjenståendeSykedager: Int = 50,
+    maksdato: LocalDate = LocalDate.parse("2018-12-28"),
     arbeidsgiverOppdrag: Oppdrag? = null,
     personOppdrag: Oppdrag? = null,
     fom: LocalDate = 1.januar,
@@ -30,6 +31,7 @@ internal fun utbetalingUtbetalt(
           "fom": "$fom",
           "tom": "$tom",
           "gjenståendeSykedager": $gjenståendeSykedager,
+          "maksdato": "$maksdato",
           "arbeidsgiverOppdrag": ${arbeidsgiverOppdrag.json()},
           "personOppdrag": ${personOppdrag.json()}
         }

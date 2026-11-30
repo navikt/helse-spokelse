@@ -34,6 +34,7 @@ import no.nav.helse.spokelse.infotrygd.NyInformasjonIInfotrygdPåPersonSpleisKje
 import no.nav.helse.spokelse.personoversikt.Personoversikt
 import no.nav.helse.spokelse.personoversikt.personoversiktApi
 import no.nav.helse.spokelse.tbdutbetaling.HelsesjekkRiver
+import no.nav.helse.spokelse.tbdutbetaling.MaksdatoBackfill
 import no.nav.helse.spokelse.tbdutbetaling.TbdUtbetalingApi
 import no.nav.helse.spokelse.tbdutbetaling.TbdUtbetalingDao
 import no.nav.helse.spokelse.tbdutbetaling.TbdUtbetalingHåndterer
@@ -150,6 +151,7 @@ fun launchApplication(env: Map<String, String>) {
                 object : RapidsConnection.StatusListener {
                     override fun onStartup(rapidsConnection: RapidsConnection) {
                         dataSource.migrate()
+                        MaksdatoBackfill(dataSource::dataSource).startIBakgrunnen()
                     }
                 },
             )

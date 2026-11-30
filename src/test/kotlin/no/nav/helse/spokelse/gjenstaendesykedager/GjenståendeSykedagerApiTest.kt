@@ -181,7 +181,7 @@ internal class GjenståendeSykedagerApiTest : AbstractE2ETest() {
         gjenståendeSykedager: Int = 221,
         sendt: LocalDateTime = LocalDateTime.parse("2023-02-01T12:00:00"),
         type: String = "utbetaling_utbetalt",
-    ) = tbdUtbetalingHåndterer.lagreVedtak(korrelasjonsId, fødselsnummer, tom, gjenståendeSykedager, sendt, type)
+    ) = tbdUtbetalingHåndterer.lagreVedtak(korrelasjonsId, fødselsnummer, tom, gjenståendeSykedager, sendt = sendt, type = type)
 
     private fun annuller(
         korrelasjonsId: UUID,

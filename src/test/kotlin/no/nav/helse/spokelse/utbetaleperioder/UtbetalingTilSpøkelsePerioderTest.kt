@@ -27,6 +27,7 @@ internal class UtbetalingTilSpøkelsePerioderTest {
                 organisasjonsnummer = organisasjonsnummer,
                 korrelasjonsId = UUID.randomUUID(),
                 gjenståendeSykedager = 1,
+                maksdato = 1.januar.plusYears(1),
                 sistUtbetalt = LocalDateTime.now(),
                 arbeidsgiverOppdrag =
                     Oppdrag(
@@ -70,7 +71,7 @@ internal class UtbetalingTilSpøkelsePerioderTest {
             Utbetaling(
                 fødselsnummer = "$personidentifikator",
                 organisasjonsnummer = organisasjonsnummer,
-                korrelasjonsId = UUID.randomUUID(),
+                korrelasjonsId = UUID.randomUUID(), maksdato = 1.januar.plusYears(1),
                 gjenståendeSykedager = 1,
                 sistUtbetalt = LocalDateTime.now(),
                 arbeidsgiverOppdrag =

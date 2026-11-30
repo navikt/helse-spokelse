@@ -56,7 +56,7 @@ internal class TbdUtbetalingHåndtererTest : AbstractE2ETest() {
         tbdUtbetalingHåndterer.håndter(utbetalingUtbetalt(event = "utbetaling_uten_utbetaling", gjenståendeSykedager = 0), SENDT)
 
         assertEquals(1, antallRåmeldinger())
-        assertEquals(SisteVedtak(0, 31.januar), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
+        assertEquals(SisteVedtak(0, 31.januar, LocalDate.parse("2018-12-28")), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
         assertEquals(emptyList<Any>(), booProducer.history())
     }
 

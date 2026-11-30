@@ -5,6 +5,7 @@ import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.erUtbetaling
 import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.erUtbetalingUtenUtbetaling
 import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.event
 import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.fødselsnummer
+import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.maksdato
 import tools.jackson.databind.JsonNode
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -16,6 +17,7 @@ internal data class Vedtak(
     val fom: LocalDate,
     val tom: LocalDate,
     val gjenståendeSykedager: Int,
+    val maksdato: LocalDate,
     val sendt: LocalDateTime,
 ) {
     // Spleis bruker LocalDate.MIN/MAX når en periode mangler. Det kan ikke lagres som dato i Postgres.
@@ -31,6 +33,7 @@ internal data class Vedtak(
                 fom = path("fom").asLocalDate(),
                 tom = path("tom").asLocalDate(),
                 gjenståendeSykedager = path("gjenståendeSykedager").asInt(),
+                maksdato = maksdato,
                 sendt = sendt,
             )
         }

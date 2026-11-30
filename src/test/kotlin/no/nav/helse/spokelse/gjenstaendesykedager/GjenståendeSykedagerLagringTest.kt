@@ -15,18 +15,18 @@ internal class GjenståendeSykedagerLagringTest : AbstractE2ETest() {
     @Test
     fun `nyeste vedtak per korrelasjonsId vinner`() {
         val korrelasjonsId = UUID.randomUUID()
-        håndterVedtak(korrelasjonsId, gjenståendeSykedager = 221, sendt = 1.februar)
-        håndterVedtak(korrelasjonsId, gjenståendeSykedager = 225, sendt = 1.mars)
-        håndterVedtak(korrelasjonsId, gjenståendeSykedager = 200, sendt = 15.februar)
+        håndterVedtak(korrelasjonsId, gjenståendeSykedager = 221, sendt = 1.februar, maksdato = LocalDate.parse("2023-12-20"))
+        håndterVedtak(korrelasjonsId, gjenståendeSykedager = 225, sendt = 1.mars, maksdato = MAKSDATO)
+        håndterVedtak(korrelasjonsId, gjenståendeSykedager = 200, sendt = 15.februar, maksdato = LocalDate.parse("2023-12-01"))
 
-        assertEquals(SisteVedtak(225, TOM), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
+        assertEquals(SisteVedtak(225, TOM, MAKSDATO), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
     }
 
     @Test
-    fun `vedtak uten utbetaling lagres`() {
-        håndterVedtak(UUID.randomUUID(), type = "utbetaling_uten_utbetaling", gjenståendeSykedager = 0, sendt = 1.mars)
+    fun `vedtak uten utbetaling lagres med maksdato`() {
+        håndterVedtak(UUID.randomUUID(), type = "utbetaling_uten_utbetaling", gjenståendeSykedager = 0, sendt = 1.mars, maksdato = TOM)
 
-        assertEquals(SisteVedtak(0, TOM), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
+        assertEquals(SisteVedtak(0, TOM, TOM), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
     }
 
     @Test
@@ -45,7 +45,7 @@ internal class GjenståendeSykedagerLagringTest : AbstractE2ETest() {
         håndterAnnullering(korrelasjonsId, sendt = 15.februar)
         håndterVedtak(korrelasjonsId, gjenståendeSykedager = 210, sendt = 1.mars)
 
-        assertEquals(SisteVedtak(210, TOM), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
+        assertEquals(SisteVedtak(210, TOM, MAKSDATO), gjenståendeSykedagerDao.sisteVedtak(Personidentifikator(FØDSELSNUMMER)))
     }
 
     @Test
@@ -61,6 +61,7 @@ internal class GjenståendeSykedagerLagringTest : AbstractE2ETest() {
         gjenståendeSykedager: Int,
         sendt: LocalDateTime,
         fom: LocalDate = FOM,
+        maksdato: LocalDate = MAKSDATO,
     ) {
         @Language("JSON")
         val json =
@@ -74,6 +75,7 @@ internal class GjenståendeSykedagerLagringTest : AbstractE2ETest() {
               "fom": "$fom",
               "tom": "$TOM",
               "gjenståendeSykedager": $gjenståendeSykedager,
+              "maksdato": "$maksdato",
               "arbeidsgiverOppdrag": {
                 "fagsystemId": "${UUID.randomUUID()}",
                 "utbetalingslinjer": [{ "fom": "$FOM", "tom": "$TOM", "grad": 100.0 }]
@@ -110,6 +112,7 @@ internal class GjenståendeSykedagerLagringTest : AbstractE2ETest() {
         private const val FØDSELSNUMMER = "12345678911"
         private val FOM = LocalDate.parse("2023-01-01")
         private val TOM = LocalDate.parse("2023-01-31")
+        private val MAKSDATO = LocalDate.parse("2023-12-29")
         private val objectMapper = jacksonObjectMapper()
         private val Int.februar get() = LocalDateTime.of(2023, 2, this, 12, 0)
         private val Int.mars get() = LocalDateTime.of(2023, 3, this, 12, 0)

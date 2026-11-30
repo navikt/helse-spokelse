@@ -223,6 +223,7 @@ internal class UtbetalingerFraNyLøsningTest : AbstractE2ETest() {
                 fødselsnummer = fødselsnummer,
                 organisasjonsnummer = ORGANISASJONSNUMMER,
                 gjenståendeSykedager = 50,
+                maksdato = MAKSDATO,
                 arbeidsgiverOppdrag = arbeidsgiverOppdrag,
                 personOppdrag = personOppdrag,
             )
@@ -232,6 +233,7 @@ internal class UtbetalingerFraNyLøsningTest : AbstractE2ETest() {
             organisasjonsnummer = ORGANISASJONSNUMMER,
             korrelasjonsId = korrelasjonsId,
             gjenståendeSykedager = 50,
+            maksdato = MAKSDATO,
             arbeidsgiverOppdrag = arbeidsgiverOppdrag,
             personOppdrag = personOppdrag,
             sistUtbetalt = sendt,
@@ -253,5 +255,6 @@ internal class UtbetalingerFraNyLøsningTest : AbstractE2ETest() {
         private const val ORGANISASJONSNUMMER = "987654321"
         private const val ARBEIDSGIVER_FAGSYSTEM_ID = "arbeid"
         private const val PERSON_FAGSYSTEM_ID = "person"
+        private val MAKSDATO = 1.januar.plusYears(1)
     }
 }

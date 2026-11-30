@@ -13,6 +13,7 @@ import javax.sql.DataSource
 internal data class SisteVedtak(
     val gjenståendeDager: Int,
     val vurdertTilOgMed: LocalDate,
+    val maksdato: LocalDate,
 )
 
 internal class GjenståendeSykedagerDao(
@@ -25,13 +26,14 @@ internal class GjenståendeSykedagerDao(
     ) {
         asSQL(
             """
-            INSERT INTO gjenstående_sykedager(korrelasjons_id, fødselsnummer, fom, tom, gjenstående_sykedager, sendt, kilde)
-            VALUES (:korrelasjonsId, :fodselsnummer, :fom, :tom, :gjenstaendeSykedager, :sendt, :kilde)
+            INSERT INTO gjenstående_sykedager(korrelasjons_id, fødselsnummer, fom, tom, gjenstående_sykedager, maksdato, sendt, kilde)
+            VALUES (:korrelasjonsId, :fodselsnummer, :fom, :tom, :gjenstaendeSykedager, :maksdato, :sendt, :kilde)
             ON CONFLICT (korrelasjons_id) DO UPDATE SET
                 fødselsnummer = excluded.fødselsnummer,
                 fom = excluded.fom,
                 tom = excluded.tom,
                 gjenstående_sykedager = excluded.gjenstående_sykedager,
+                maksdato = excluded.maksdato,
                 sendt = excluded.sendt,
                 kilde = excluded.kilde,
                 annullert_kilde = NULL
@@ -42,6 +44,7 @@ internal class GjenståendeSykedagerDao(
             "fom" to vedtak.fom,
             "tom" to vedtak.tom,
             "gjenstaendeSykedager" to vedtak.gjenståendeSykedager,
+            "maksdato" to vedtak.maksdato,
             "sendt" to vedtak.sendt,
             "kilde" to meldingId,
         ).update(transaksjon)
@@ -66,15 +69,17 @@ internal class GjenståendeSykedagerDao(
         ).update(transaksjon)
     }
 
+    // Meldingen gir maksdato til rader som MaksdatoBackfill ikke har fylt ennå. Fjernes sammen med backfillen.
     internal fun sisteVedtak(personidentifikator: Personidentifikator): SisteVedtak? =
         asSQL(
             """
-            SELECT gjenstående_sykedager, tom
-            FROM gjenstående_sykedager
-            WHERE fødselsnummer = :fodselsnummer
-            AND annullert_kilde IS NULL
-            AND sendt > :brukVedtakEtter
-            ORDER BY tom DESC, sendt DESC
+            SELECT g.gjenstående_sykedager, g.tom, COALESCE(g.maksdato, CAST(m.melding ->> 'maksdato' AS DATE)) AS maksdato
+            FROM gjenstående_sykedager g
+            JOIN tbdUtbetaling_Melding m ON m.id = g.kilde
+            WHERE g.fødselsnummer = :fodselsnummer
+            AND g.annullert_kilde IS NULL
+            AND g.sendt > :brukVedtakEtter
+            ORDER BY g.tom DESC, g.sendt DESC
             LIMIT 1
             """.trimIndent(),
             "fodselsnummer" to personidentifikator.toString(),
@@ -83,6 +88,7 @@ internal class GjenståendeSykedagerDao(
             SisteVedtak(
                 gjenståendeDager = row.int("gjenstående_sykedager"),
                 vurdertTilOgMed = row.localDate("tom"),
+                maksdato = row.localDate("maksdato"),
             )
         }
 

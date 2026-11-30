@@ -30,6 +30,7 @@ internal class UtbetalingMappingTest {
                     fødselsnummer = "12345678901",
                     korrelasjonsId = UUID.fromString("a43696c7-e824-4140-b8a7-348efe7128cc"),
                     gjenståendeSykedager = 178,
+                    maksdato = LocalDate.parse("2018-12-28"),
                     arbeidsgiverOppdrag =
                         Oppdrag(
                             fagsystemId = "XI2MMEZAJZBVJL2E4K7UM4BQBY",
@@ -92,6 +93,7 @@ internal class UtbetalingMappingTest {
           "tom": "2018-01-31",
           "forbrukteSykedager": 70,
           "gjenståendeSykedager": 178,
+          "maksdato": "2018-12-28",
           "stønadsdager": 70,
           "automatiskBehandling": true,
           "type": "UTBETALING",

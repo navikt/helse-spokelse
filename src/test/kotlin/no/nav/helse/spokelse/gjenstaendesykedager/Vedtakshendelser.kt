@@ -16,6 +16,7 @@ internal fun TbdUtbetalingHåndterer.lagreVedtak(
     fødselsnummer: String = FØDSELSNUMMER,
     tom: LocalDate = LocalDate.parse("2023-01-31"),
     gjenståendeSykedager: Int = 221,
+    maksdato: LocalDate = LocalDate.parse("2023-12-29"),
     sendt: LocalDateTime = LocalDateTime.parse("2023-02-01T12:00:00"),
     type: String = "utbetaling_utbetalt",
 ): UUID {
@@ -31,6 +32,7 @@ internal fun TbdUtbetalingHåndterer.lagreVedtak(
           "organisasjonsnummer": "999263550",
           "fom": "$fom",
           "tom": "$tom",
+          "maksdato": "$maksdato",
           "gjenståendeSykedager": $gjenståendeSykedager,
           "arbeidsgiverOppdrag": {
             "fagsystemId": "${UUID.randomUUID()}",

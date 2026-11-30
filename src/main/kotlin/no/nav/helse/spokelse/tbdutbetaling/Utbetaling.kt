@@ -12,10 +12,12 @@ import no.nav.helse.spokelse.personoversikt.UtbetaltLinjeMedMottaker
 import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.erUtbetaling
 import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.event
 import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.fødselsnummer
+import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.maksdato
 import no.nav.helse.spokelse.tbdutbetaling.Utbetalingslinje.Companion.utbetalingslinje
 import no.nav.helse.spokelse.tbdvedtak.TbdVedtak
 import no.nav.helse.spokelse.tbdvedtak.TbdVedtak.Companion.skjæringstidspunkt
 import tools.jackson.databind.JsonNode
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.*
@@ -36,6 +38,7 @@ internal data class Utbetaling(
     internal val organisasjonsnummer: String?,
     internal val korrelasjonsId: UUID,
     internal val gjenståendeSykedager: Int,
+    internal val maksdato: LocalDate,
     internal val arbeidsgiverOppdrag: Oppdrag?,
     internal val personOppdrag: Oppdrag?,
     internal val sistUtbetalt: LocalDateTime,
@@ -103,6 +106,7 @@ internal data class Utbetaling(
                 organisasjonsnummer = organisasjonsnummer,
                 korrelasjonsId = korrelasjonsId,
                 gjenståendeSykedager = gjenståendeSykedager,
+                maksdato = maksdato,
                 arbeidsgiverOppdrag = arbeidsgiverOppdrag,
                 personOppdrag = personOppdrag,
                 sistUtbetalt = sistUtbetalt,
