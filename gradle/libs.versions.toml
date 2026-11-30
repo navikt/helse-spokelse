@@ -5,7 +5,7 @@ kotlinxSerializationJson = "1.13.0"
 tbdLibs = "20261125.1015"
 # Nyere versjon bruker wiremock-jetty12, som kreves av Jetty 12-BOM-en i sykepenger-pluginen
 tbdLibsSignedJwtIssuerTest = "20261125.1015"
-sykepengerGradlePlugins = "20261029.1945"
+sykepengerGradlePlugins = "20261129.0010"
 smiley4KtorOpenapiTools = "5.7.0"
 smiley4SchemaKenerator = "2.7.2"
 
