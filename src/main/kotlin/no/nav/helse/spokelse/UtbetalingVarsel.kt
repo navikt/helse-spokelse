@@ -37,7 +37,7 @@ internal class UtbetalingVarsel(
         pga: String,
     ) {
         val melding = lagMelding(personidentifikator, fraOgMed)
-        producer.send(ProducerRecord(topic, melding))
+        producer.send(ProducerRecord(topic, melding)).get()
         loggInfo(
             "Sier bø! som følge av en $pga",
             "personidentifikator" to personidentifikator,

@@ -22,7 +22,8 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import no.nav.helse.rapids_rivers.RapidApplication
 import no.nav.helse.spokelse.felles.Infotrygd
-import no.nav.helse.spokelse.felles.Kafkakonsument
+import no.nav.helse.spokelse.felles.Konsumenter
+import no.nav.helse.spokelse.felles.Konsumenter.Companion.konsument
 import no.nav.helse.spokelse.gamleutbetalinger.GamleUtbetalingerDao
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedager
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedagerDao
@@ -66,7 +67,8 @@ fun launchApplication(env: Map<String, String>) {
     val gjenståendeSykedagerDao = GjenståendeSykedagerDao(dataSource::dataSource)
 
     val aivenFactory = ConsumerProducerFactory(AivenConfig.default)
-    val utbetalingVarsel = UtbetalingVarsel(aivenFactory.createProducer())
+    val booProducer = aivenFactory.createProducer(withShutdownHook = false)
+    val utbetalingVarsel = UtbetalingVarsel(booProducer)
 
     val tbdUtbetalingApi = TbdUtbetalingApi(tbdUtbetalingDao)
     val httpClient = HttpClient(CIO)
@@ -107,9 +109,16 @@ fun launchApplication(env: Map<String, String>) {
         )
 
     val tbdUtbetalingHåndterer = TbdUtbetalingHåndterer(dataSource::dataSource, tbdUtbetalingDao, gjenståendeSykedagerDao, gamleUtbetalingerDao, utbetalingVarsel)
-    val tbdUtbetalingKonsument = Kafkakonsument(env, TbdUtbetalingHåndterer.TOPIC, "tbd-utbetaling-spokelse-v1", tbdUtbetalingHåndterer::håndter)
     val tbdVedtakHåndterer = TbdVedtakHåndterer(dataSource::dataSource)
-    val tbdVedtakKonsument = Kafkakonsument(env, TbdVedtakHåndterer.TOPIC, "tbd-vedtak-spokelse-v1") { json, _ -> tbdVedtakHåndterer.håndter(json) }
+    val konsumenter =
+        Konsumenter(
+            konsumenter =
+                mapOf(
+                    aivenFactory.konsument("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC, tbdUtbetalingHåndterer::håndter),
+                    aivenFactory.konsument("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC, tbdVedtakHåndterer::håndter),
+                ),
+            producer = booProducer,
+        )
     RapidApplication
         .create(
             env = env,
@@ -145,8 +154,7 @@ fun launchApplication(env: Map<String, String>) {
             },
         ).apply {
             registerRivers(tbdUtbetalingDao, utbetalingVarsel, miljø)
-            register(tbdUtbetalingKonsument)
-            register(tbdVedtakKonsument)
+            register(konsumenter)
             register(
                 object : RapidsConnection.StatusListener {
                     override fun onStartup(rapidsConnection: RapidsConnection) {
