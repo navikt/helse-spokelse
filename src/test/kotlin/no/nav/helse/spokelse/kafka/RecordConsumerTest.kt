@@ -1,4 +1,4 @@
-package no.nav.helse.spokelse.felles
+package no.nav.helse.spokelse.kafka
 
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.common.header.internals.RecordHeaders
@@ -9,7 +9,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.Optional
 
-internal class ConsumerRecordTest {
+internal class RecordConsumerTest {
     @Test
     fun `tidspunktet meldingen ble sendt, er i Oslo-tid`() {
         val record = lagConsumerRecord(sendt = Instant.parse("2023-02-01T11:00:00Z"))

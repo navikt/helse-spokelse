@@ -22,9 +22,6 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import no.nav.helse.rapids_rivers.RapidApplication
 import no.nav.helse.spokelse.felles.Infotrygd
-import no.nav.helse.spokelse.felles.json
-import no.nav.helse.spokelse.felles.recordConsumer
-import no.nav.helse.spokelse.felles.sendt
 import no.nav.helse.spokelse.gamleutbetalinger.GamleUtbetalingerDao
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedager
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedagerDao
@@ -33,6 +30,7 @@ import no.nav.helse.spokelse.gjenstaendesykedager.gjenståendeSykedagerApi
 import no.nav.helse.spokelse.grunnlag.grunnlagApi
 import no.nav.helse.spokelse.infotrygd.NyInformasjonIInfotrygdPåPersonSpleisIkkeKjennerTilRiver
 import no.nav.helse.spokelse.infotrygd.NyInformasjonIInfotrygdPåPersonSpleisKjennerTilRiver
+import no.nav.helse.spokelse.kafka.recordConsumer
 import no.nav.helse.spokelse.personoversikt.Personoversikt
 import no.nav.helse.spokelse.personoversikt.personoversiktApi
 import no.nav.helse.spokelse.tbdutbetaling.HelsesjekkRiver
@@ -112,8 +110,8 @@ fun launchApplication(env: Map<String, String>) {
 
     val tbdUtbetalingHåndterer = TbdUtbetalingHåndterer(dataSource::dataSource, tbdUtbetalingDao, gjenståendeSykedagerDao, gamleUtbetalingerDao, utbetalingVarsel)
     val tbdVedtakHåndterer = TbdVedtakHåndterer(dataSource::dataSource)
-    val tbdUtbetalingConsumer = aivenFactory.recordConsumer("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC) { tbdUtbetalingHåndterer.håndter(it.json(), it.sendt()) }
-    val tbdVedtakConsumer = aivenFactory.recordConsumer("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC) { tbdVedtakHåndterer.håndter(it.json()) }
+    val tbdUtbetalingConsumer = aivenFactory.recordConsumer("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC, tbdUtbetalingHåndterer::håndter)
+    val tbdVedtakConsumer = aivenFactory.recordConsumer("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC) { json, _ -> tbdVedtakHåndterer.håndter(json) }
     RapidApplication
         .create(
             env = env,

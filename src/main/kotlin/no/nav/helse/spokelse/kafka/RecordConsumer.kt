@@ -1,9 +1,14 @@
-package no.nav.helse.spokelse.felles
+package no.nav.helse.spokelse.kafka
 
 import com.github.navikt.tbd_libs.kafka.ConsumerProducerFactory
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Properties
 
 private const val MAX_POLL_RECORDS = 200
@@ -19,5 +24,7 @@ private val properties
 internal fun ConsumerProducerFactory.recordConsumer(
     groupId: String,
     topic: String,
-    håndterer: (ConsumerRecord<String, String>) -> Unit,
-) = createRecordConsumer(groupId, listOf(topic), properties, håndterer)
+    håndterer: (json: JsonNode, sendt: LocalDateTime) -> Unit,
+) = createRecordConsumer(groupId, listOf(topic), properties) { record -> håndterer(JsonMapper.shared().readTree(record.value()), record.sendt()) }
+
+internal fun ConsumerRecord<*, *>.sendt(): LocalDateTime = Instant.ofEpochMilli(timestamp()).atZone(ZoneId.of("Europe/Oslo")).toLocalDateTime()
