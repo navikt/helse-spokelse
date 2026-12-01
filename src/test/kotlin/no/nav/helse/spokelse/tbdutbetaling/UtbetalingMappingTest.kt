@@ -93,7 +93,7 @@ internal class UtbetalingMappingTest {
           "tom": "2018-01-31",
           "forbrukteSykedager": 70,
           "gjenståendeSykedager": 178,
-          "maksdato": "2018-12-28",
+          "foreløpigBeregnetSluttPåSykepenger": "2018-12-28",
           "stønadsdager": 70,
           "automatiskBehandling": true,
           "type": "UTBETALING",

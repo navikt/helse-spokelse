@@ -84,7 +84,7 @@ internal class MaksdatoBackfill(
         //language="PostgreSQL"
         private const val FYLL_UTBETALINGER = """
             UPDATE tbdUtbetaling_Utbetaling u
-            SET maksdato = CAST(t.melding ->> 'maksdato' AS DATE)
+            SET maksdato = CAST(t.melding ->> 'foreløpigBeregnetSluttPåSykepenger' AS DATE)
             FROM tbdUtbetaling_Melding t
             WHERE t.id > :fra AND t.id <= :til
             AND u.kilde = t.id
@@ -94,7 +94,7 @@ internal class MaksdatoBackfill(
         //language="PostgreSQL"
         private const val FYLL_GJENSTÅENDE_SYKEDAGER = """
             UPDATE gjenstående_sykedager g
-            SET maksdato = CAST(t.melding ->> 'maksdato' AS DATE)
+            SET maksdato = CAST(t.melding ->> 'foreløpigBeregnetSluttPåSykepenger' AS DATE)
             FROM tbdUtbetaling_Melding t
             WHERE t.id > :fra AND t.id <= :til
             AND g.kilde = t.id

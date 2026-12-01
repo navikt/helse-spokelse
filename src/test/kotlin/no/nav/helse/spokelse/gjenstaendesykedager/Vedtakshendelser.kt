@@ -32,7 +32,7 @@ internal fun TbdUtbetalingHåndterer.lagreVedtak(
           "organisasjonsnummer": "999263550",
           "fom": "$fom",
           "tom": "$tom",
-          "maksdato": "$maksdato",
+          "foreløpigBeregnetSluttPåSykepenger": "$maksdato",
           "gjenståendeSykedager": $gjenståendeSykedager,
           "arbeidsgiverOppdrag": {
             "fagsystemId": "${UUID.randomUUID()}",

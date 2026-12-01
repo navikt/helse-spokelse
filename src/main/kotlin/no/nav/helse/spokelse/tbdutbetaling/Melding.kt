@@ -22,6 +22,6 @@ internal class Melding(
         internal val JsonNode.erUtbetaling get() = event == "utbetaling_utbetalt"
         internal val JsonNode.erAnnullering get() = event == "utbetaling_annullert"
         internal val JsonNode.erUtbetalingUtenUtbetaling get() = event == "utbetaling_uten_utbetaling"
-        internal val JsonNode.maksdato get() = path("maksdato").asLocalDate()
+        internal val JsonNode.maksdato get() = path("foreløpigBeregnetSluttPåSykepenger").asLocalDate()
     }
 }

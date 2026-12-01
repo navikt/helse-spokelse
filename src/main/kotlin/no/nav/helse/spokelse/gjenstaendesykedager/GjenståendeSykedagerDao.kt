@@ -73,7 +73,7 @@ internal class GjenståendeSykedagerDao(
     internal fun sisteVedtak(personidentifikator: Personidentifikator): SisteVedtak? =
         asSQL(
             """
-            SELECT g.gjenstående_sykedager, g.tom, COALESCE(g.maksdato, CAST(m.melding ->> 'maksdato' AS DATE)) AS maksdato
+            SELECT g.gjenstående_sykedager, g.tom, COALESCE(g.maksdato, CAST(m.melding ->> 'foreløpigBeregnetSluttPåSykepenger' AS DATE)) AS maksdato
             FROM gjenstående_sykedager g
             JOIN tbdUtbetaling_Melding m ON m.id = g.kilde
             WHERE g.fødselsnummer = :fodselsnummer

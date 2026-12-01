@@ -94,7 +94,7 @@ internal class TbdUtbetalingDao(
             // Meldingen gir maksdato til rader som MaksdatoBackfill ikke har fylt ennå. Fjernes sammen med backfillen.
             asSQL(
                 """
-                SELECT u.gjenstaaendeSykedager, COALESCE(u.maksdato, CAST(m.melding ->> 'maksdato' AS DATE)) AS maksdato,
+                SELECT u.gjenstaaendeSykedager, COALESCE(u.maksdato, CAST(m.melding ->> 'foreløpigBeregnetSluttPåSykepenger' AS DATE)) AS maksdato,
                     u.arbeidsgiverFagsystemId, u.personFagsystemId, u.korrelasjonsId, u.sistUtbetalt, u.organisasjonsnummer
                 FROM tbdUtbetaling_Utbetaling u
                 JOIN tbdUtbetaling_Melding m ON m.id = u.kilde

@@ -31,7 +31,7 @@ internal fun utbetalingUtbetalt(
           "fom": "$fom",
           "tom": "$tom",
           "gjenståendeSykedager": $gjenståendeSykedager,
-          "maksdato": "$maksdato",
+          "foreløpigBeregnetSluttPåSykepenger": "$maksdato",
           "arbeidsgiverOppdrag": ${arbeidsgiverOppdrag.json()},
           "personOppdrag": ${personOppdrag.json()}
         }

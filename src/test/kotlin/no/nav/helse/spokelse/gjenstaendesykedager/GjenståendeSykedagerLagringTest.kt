@@ -75,7 +75,7 @@ internal class GjenståendeSykedagerLagringTest : AbstractE2ETest() {
               "fom": "$fom",
               "tom": "$TOM",
               "gjenståendeSykedager": $gjenståendeSykedager,
-              "maksdato": "$maksdato",
+              "foreløpigBeregnetSluttPåSykepenger": "$maksdato",
               "arbeidsgiverOppdrag": {
                 "fagsystemId": "${UUID.randomUUID()}",
                 "utbetalingslinjer": [{ "fom": "$FOM", "tom": "$TOM", "grad": 100.0 }]
