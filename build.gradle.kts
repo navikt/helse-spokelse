@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.tbdLibs.populasjonstilgangskontrollApi)
     implementation(libs.tbdLibs.populasjonstilgangskontrollTilgangsmaskinen)
     implementation(libs.sykepengerLibs.logging)
+    implementation(libs.sykepengerLibs.recordConsumer)
     implementation(libs.logback.syslog4j)
     implementation(libs.ktor.server.auth.jwt) {
         exclude(group = "junit")

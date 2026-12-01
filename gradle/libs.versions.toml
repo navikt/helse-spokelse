@@ -2,7 +2,7 @@
 # Må følge Kotlin-versjonen som no.nav.sykepenger.kotlin-pluginen bruker
 kotlin = "2.4.21"
 kotlinxSerializationJson = "1.13.0"
-tbdLibs = "20261201.1210"
+tbdLibs = "20261201.1510"
 # Nyere versjon bruker wiremock-jetty12, som kreves av Jetty 12-BOM-en i sykepenger-pluginen
 tbdLibsSignedJwtIssuerTest = "20261125.1015"
 sykepengerGradlePlugins = "20261129.0010"
@@ -31,6 +31,7 @@ smiley4-schema-kenerator-reflection = { module = "io.github.smiley4:schema-kener
 smiley4-schema-kenerator-serialization = { module = "io.github.smiley4:schema-kenerator-serialization", version.ref = "smiley4SchemaKenerator" }
 smiley4-schema-kenerator-swagger = { module = "io.github.smiley4:schema-kenerator-swagger", version.ref = "smiley4SchemaKenerator" }
 sykepengerLibs-logging = "no.nav.sykepenger.libs:logging:20261120.1340"
+sykepengerLibs-recordConsumer = "no.nav.sykepenger.libs:record-consumer:20261201.1521"
 sykepengerLibs-postgres = "no.nav.sykepenger.libs:postgres:20261120.1340"
 sykepengerLibs-testing = "no.nav.sykepenger.libs:testing:20261120.1340"
 tbdLibs-accessTokenProviderApi = { module = "com.github.navikt.tbd-libs:access-token-provider-api", version.ref = "tbdLibs" }
