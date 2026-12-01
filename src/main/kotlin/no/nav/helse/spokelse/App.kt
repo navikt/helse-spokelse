@@ -22,8 +22,9 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import no.nav.helse.rapids_rivers.RapidApplication
 import no.nav.helse.spokelse.felles.Infotrygd
-import no.nav.helse.spokelse.felles.Konsumenter
-import no.nav.helse.spokelse.felles.Konsumenter.Companion.konsument
+import no.nav.helse.spokelse.felles.Konsument.Companion.konsument
+import no.nav.helse.spokelse.felles.json
+import no.nav.helse.spokelse.felles.sendt
 import no.nav.helse.spokelse.gamleutbetalinger.GamleUtbetalingerDao
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedager
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedagerDao
@@ -111,13 +112,9 @@ fun launchApplication(env: Map<String, String>) {
     val tbdUtbetalingHåndterer = TbdUtbetalingHåndterer(dataSource::dataSource, tbdUtbetalingDao, gjenståendeSykedagerDao, gamleUtbetalingerDao, utbetalingVarsel)
     val tbdVedtakHåndterer = TbdVedtakHåndterer(dataSource::dataSource)
     val konsumenter =
-        Konsumenter(
-            konsumenter =
-                mapOf(
-                    aivenFactory.konsument("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC, tbdUtbetalingHåndterer::håndter),
-                    aivenFactory.konsument("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC, tbdVedtakHåndterer::håndter),
-                ),
-            producer = booProducer,
+        listOf(
+            aivenFactory.konsument("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC) { tbdUtbetalingHåndterer.håndter(it.json(), it.sendt()) },
+            aivenFactory.konsument("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC) { tbdVedtakHåndterer.håndter(it.json()) },
         )
     RapidApplication
         .create(
@@ -154,7 +151,16 @@ fun launchApplication(env: Map<String, String>) {
             },
         ).apply {
             registerRivers(tbdUtbetalingDao, utbetalingVarsel, miljø)
-            register(konsumenter)
+            konsumenter.forEach { register(it) }
+            // Registreres etter konsumentene, slik at «bø» for meldingen som er i gang, blir sendt før produceren lukkes.
+            register(
+                object : RapidsConnection.StatusListener {
+                    override fun onShutdown(rapidsConnection: RapidsConnection) {
+                        booProducer.flush()
+                        booProducer.close()
+                    }
+                },
+            )
             register(
                 object : RapidsConnection.StatusListener {
                     override fun onStartup(rapidsConnection: RapidsConnection) {

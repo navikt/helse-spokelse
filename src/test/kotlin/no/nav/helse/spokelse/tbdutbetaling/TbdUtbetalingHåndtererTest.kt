@@ -5,7 +5,6 @@ import no.nav.helse.spokelse.AbstractE2ETest
 import no.nav.helse.spokelse.UtbetalingVarsel
 import no.nav.helse.spokelse.felles.Personidentifikator
 import no.nav.helse.spokelse.felles.asSQL
-import no.nav.helse.spokelse.felles.lagConsumerRecord
 import no.nav.helse.spokelse.felles.single
 import no.nav.helse.spokelse.gjenstaendesykedager.SisteVedtak
 import no.nav.helse.spokelse.januar
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.postgresql.util.PSQLException
 import tools.jackson.module.kotlin.jacksonObjectMapper
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.CompletableFuture
@@ -50,14 +48,6 @@ internal class TbdUtbetalingHåndtererTest : AbstractE2ETest() {
 
         assertEquals(1, tbdUtbetalingDao.hentUtbetalinger(FØDSELSNUMMER).size)
         assertBø(FØDSELSNUMMER, 1.januar)
-    }
-
-    @Test
-    fun `lagrer utbetalingen fra en melding på topicen med tidspunktet meldingen ble sendt i Oslo-tid`() {
-        val oppdrag = Oppdrag("arbeid", listOf(Utbetalingslinje(1.januar, 31.januar, 100.0, dagsats = 1000, totalbeløp = 1000)))
-        tbdUtbetalingHåndterer.håndter(lagConsumerRecord(TbdUtbetalingHåndterer.TOPIC, utbetalingUtbetalt(arbeidsgiverOppdrag = oppdrag).toString(), Instant.parse("2023-02-01T11:00:00Z")))
-
-        assertEquals(LocalDateTime.parse("2023-02-01T12:00:00"), tbdUtbetalingDao.hentUtbetalinger(FØDSELSNUMMER).single().sistUtbetalt)
     }
 
     @Test

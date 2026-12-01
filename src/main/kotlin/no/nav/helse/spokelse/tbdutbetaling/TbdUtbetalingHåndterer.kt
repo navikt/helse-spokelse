@@ -3,8 +3,6 @@ package no.nav.helse.spokelse.tbdutbetaling
 import kotliquery.TransactionalSession
 import kotliquery.sessionOf
 import no.nav.helse.spokelse.UtbetalingVarsel
-import no.nav.helse.spokelse.felles.json
-import no.nav.helse.spokelse.felles.sendt
 import no.nav.helse.spokelse.gamleutbetalinger.GamleUtbetalingerDao
 import no.nav.helse.spokelse.gjenstaendesykedager.GjenståendeSykedagerDao
 import no.nav.helse.spokelse.gjenstaendesykedager.Vedtak
@@ -12,7 +10,6 @@ import no.nav.helse.spokelse.tbdutbetaling.Melding.Companion.event
 import no.nav.helse.spokelse.tbdutbetaling.TbdUtbetalingMelding.Companion.tbdUtbetalingMelding
 import no.nav.sykepenger.libs.logging.loggInfo
 import no.nav.sykepenger.libs.logging.loggWarn
-import org.apache.kafka.clients.consumer.ConsumerRecord
 import tools.jackson.databind.JsonNode
 import java.time.LocalDateTime
 import javax.sql.DataSource
@@ -24,10 +21,6 @@ internal class TbdUtbetalingHåndterer(
     private val gamleUtbetalingerDao: GamleUtbetalingerDao,
     private val utbetalingVarsel: UtbetalingVarsel,
 ) {
-    internal fun håndter(record: ConsumerRecord<String, String>) {
-        håndter(record.json(), record.sendt())
-    }
-
     internal fun håndter(
         json: JsonNode,
         sendt: LocalDateTime,
