@@ -66,8 +66,8 @@ fun launchApplication(env: Map<String, String>) {
     val tbdUtbetalingDao = TbdUtbetalingDao(dataSource::dataSource)
     val gjenståendeSykedagerDao = GjenståendeSykedagerDao(dataSource::dataSource)
 
-    val aivenFactory = ConsumerProducerFactory(AivenConfig.default)
-    val booProducer = aivenFactory.createProducer(withShutdownHook = false)
+    val kafkaFactory = ConsumerProducerFactory(AivenConfig.default)
+    val booProducer = kafkaFactory.createProducer(withShutdownHook = false)
     val utbetalingVarsel = UtbetalingVarsel(booProducer)
 
     val tbdUtbetalingApi = TbdUtbetalingApi(tbdUtbetalingDao)
@@ -110,8 +110,8 @@ fun launchApplication(env: Map<String, String>) {
 
     val tbdUtbetalingHåndterer = TbdUtbetalingHåndterer(dataSource::dataSource, tbdUtbetalingDao, gjenståendeSykedagerDao, gamleUtbetalingerDao, utbetalingVarsel)
     val tbdVedtakHåndterer = TbdVedtakHåndterer(dataSource::dataSource)
-    val tbdUtbetalingConsumer = aivenFactory.recordConsumer("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC, tbdUtbetalingHåndterer::håndter)
-    val tbdVedtakConsumer = aivenFactory.recordConsumer("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC) { json, _ -> tbdVedtakHåndterer.håndter(json) }
+    val tbdUtbetalingConsumer = kafkaFactory.recordConsumer("tbd-utbetaling-spokelse-v1", TbdUtbetalingHåndterer.TOPIC, tbdUtbetalingHåndterer::håndter)
+    val tbdVedtakConsumer = kafkaFactory.recordConsumer("tbd-vedtak-spokelse-v1", TbdVedtakHåndterer.TOPIC) { json, _ -> tbdVedtakHåndterer.håndter(json) }
     RapidApplication
         .create(
             env = env,
