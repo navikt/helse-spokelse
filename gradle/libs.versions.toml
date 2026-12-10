@@ -1,11 +1,11 @@
 [versions]
 # Må følge Kotlin-versjonen som no.nav.sykepenger.kotlin-pluginen bruker
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinxSerializationJson = "1.13.0"
-tbdLibs = "20261202.0840"
+tbdLibs = "20261210.0930"
 # Nyere versjon bruker wiremock-jetty12, som kreves av Jetty 12-BOM-en i sykepenger-pluginen
-tbdLibsSignedJwtIssuerTest = "20261202.0840"
-sykepengerGradlePlugins = "20261202.0800"
+tbdLibsSignedJwtIssuerTest = "20261210.0930"
+sykepengerGradlePlugins = "20261209.1504"
 smiley4KtorOpenapiTools = "5.7.0"
 smiley4SchemaKenerator = "2.7.2"
 
